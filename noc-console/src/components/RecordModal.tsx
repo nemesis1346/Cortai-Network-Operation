@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { TranscriptSpeaker } from '../api/types'
 import { LADDER_STAGES } from '../domain/constants'
 import { ledgerKindLabel } from '../domain/rules'
-import { fmtClock } from '../domain/timing'
+import { fmtClock, plural } from '../domain/timing'
 import { useStore, useUi } from '../store/context'
 import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
@@ -80,7 +80,7 @@ export function RecordModal() {
         <div className="modal-body record-body">
           {tab === 'evidence' && (
             <>
-              <h4>Evidence · {evidence.length} stills</h4>
+              <h4>Evidence · {plural(evidence.length, 'still')}</h4>
               {evidence.length ? (
                 <ul className="mono-list">
                   {evidence.map((e) => (
