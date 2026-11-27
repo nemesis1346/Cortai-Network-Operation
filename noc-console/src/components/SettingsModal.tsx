@@ -1,7 +1,7 @@
-import { useEffect } from 'react'
 import type { Theme, Typeface } from '../domain/appearance'
 import { useRovingRadiogroup } from '../hooks/useRovingRadiogroup'
 import { useStore, useUi } from '../store/context'
+import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
 const THEMES: { id: Theme; label: string }[] = [
   { id: 'dark', label: 'Dark' },
@@ -26,14 +26,7 @@ export function SettingsModal() {
   const themeKeyDown = useRovingRadiogroup(THEMES.map((t) => t.id), ui.theme, (t) => store.setTheme(t))
   const faceKeyDown = useRovingRadiogroup(TYPEFACES.map((t) => t.id), ui.typeface, (t) => store.setTypeface(t))
 
-  useEffect(() => {
-    if (!ui.settingsOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') store.setSettingsOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [ui.settingsOpen, store])
+  useEscapeLayer(ui.settingsOpen, () => store.setSettingsOpen(false))
 
   if (!ui.settingsOpen) return null
 

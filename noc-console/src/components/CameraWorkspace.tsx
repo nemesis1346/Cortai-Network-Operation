@@ -5,6 +5,7 @@ import { canOpenIncident } from '../domain/rules'
 import { streamUrlFor } from '../domain/video'
 import { useConnection, useStore } from '../store/context'
 import { VideoSlot } from './VideoSlot'
+import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
 const PRIORITIES: QueuePriority[] = ['P1', 'P2', 'P3', 'P4']
 
@@ -32,13 +33,14 @@ export function CameraWorkspace({ camera, server }: { camera: Camera; server: Sn
   const offline = connection.status === 'offline'
   const lanesFull = !canOpenIncident(server.incidents.length)
 
+  // Esc = back to lane, through the shared stack: a modal opened over the
+  // camera view (Help, the palette) closes first.
+  useEscapeLayer(true, () => void store.closeCameraView())
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        void store.closeCameraView()
-      } else if (e.key.toLowerCase() === 'i' && !lanesFull && !offline) {
+      if (e.key.toLowerCase() === 'i' && !lanesFull && !offline) {
         e.preventDefault()
         void store.raiseIncident(camera.id, priority)
       }

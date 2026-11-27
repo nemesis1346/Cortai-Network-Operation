@@ -4,6 +4,7 @@ import { LADDER_STAGES } from '../domain/constants'
 import { ledgerKindLabel } from '../domain/rules'
 import { fmtClock } from '../domain/timing'
 import { useStore, useUi } from '../store/context'
+import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
 const SPEAKER_LABEL: Record<TranscriptSpeaker, string> = { sys: 'System', ai: 'AI', op: 'Operator' }
 
@@ -33,14 +34,7 @@ export function RecordModal() {
     if (record) setTab('evidence')
   }, [record])
 
-  useEffect(() => {
-    if (!record) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') store.closeRecord()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [record, store])
+  useEscapeLayer(!!record, () => store.closeRecord())
 
   if (!record) return null
   const { incident: inc, alert, site, watch, operator, ledger, evidence, transcript } = record

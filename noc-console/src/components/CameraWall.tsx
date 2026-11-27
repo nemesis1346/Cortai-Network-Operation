@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
 import type { Camera, CameraStatus, Snapshot } from '../api/types'
 import { laneLetter } from '../domain/rules'
 import { useStore, useUi } from '../store/context'
 import { camerasForWall, cameraSummary } from '../store/selectors'
+import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
 const WALL_TABS: { id: 'all' | CameraStatus; label: string }[] = [
   { id: 'all', label: 'All' },
@@ -54,14 +54,7 @@ export function CameraWall({ server }: { server: Snapshot }) {
   const counts = cameraSummary(server)
   const cams = camerasForWall(server, ui.wallFilter)
 
-  useEffect(() => {
-    if (!ui.wallOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') store.toggleWall()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [ui.wallOpen, store])
+  useEscapeLayer(ui.wallOpen, () => store.toggleWall())
 
   return (
     <section className="cams-region" aria-labelledby="h-cams">
