@@ -42,18 +42,31 @@ export function LockScreen() {
   const [busy, setBusy] = useState(false)
   const [resendAt, setResendAt] = useState<number | null>(null)
   const [sent, setSent] = useState(false)
+  /** Set when the automatic send hit the 30 s resend cooldown (locking right
+   * after sign-in or a previous unlock): the code goes out when it ends. */
+  const [autoSendAt, setAutoSendAt] = useState<number | null>(null)
 
   const email = auth.email ?? ''
   const resendInSec = resendAt ? Math.max(0, Math.ceil((resendAt - now) / 1000)) : 0
 
-  async function sendCode() {
+  async function sendCode(auto = false) {
     setBusy(true)
     const r = await store.requestCode(email)
     setBusy(false)
     if (!r.ok) {
+      // The automatic send can land inside the cooldown of the code sign-in
+      // just used. Without this it showed "Sending a fresh code…" forever
+      // and never sent one (found taking the point-6 help screenshots).
+      if (auto && r.error.code === 'RESEND_TOO_SOON' && r.error.retryAfterSec) {
+        const at = Date.now() + r.error.retryAfterSec * 1000
+        setAutoSendAt(at)
+        setResendAt(at)
+        return
+      }
       setError(r.error)
       return
     }
+    setAutoSendAt(null)
     setError(null)
     setSent(true)
     setResendAt(Date.now() + r.value.resendAfterSec * 1000)
@@ -62,9 +75,17 @@ export function LockScreen() {
   // Auto-request a code the moment the screen appears, so the operator
   // doesn't need an extra click just to get started.
   useEffect(() => {
-    void sendCode()
+    void sendCode(true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // ...and again once the cooldown it ran into is over.
+  useEffect(() => {
+    if (!autoSendAt) return
+    const t = setTimeout(() => void sendCode(true), Math.max(0, autoSendAt - Date.now()))
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSendAt])
 
   async function unlock() {
     if (code.length !== OTP_CODE_LENGTH) {
@@ -91,7 +112,13 @@ export function LockScreen() {
         <h1 id="lock-t">Console locked</h1>
         <p className="signin-sub">
           {auth.operator ? `${auth.operator.name} · ` : ''}
-          {sent ? <>Enter the 6-digit code sent to <b>{email}</b>.</> : 'Sending a fresh code…'}
+          {sent ? (
+            <>Enter the 6-digit code sent to <b>{email}</b>.</>
+          ) : autoSendAt && resendInSec > 0 ? (
+            `Sending a fresh code in ${resendInSec}s…`
+          ) : (
+            'Sending a fresh code…'
+          )}
         </p>
 
         <label className="signin-label" htmlFor="lock-code">Code</label>
