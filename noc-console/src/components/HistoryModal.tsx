@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ClosedIncidentSummary } from '../api/types'
 import { derivePriority, type QueuePriority } from '../domain/rules'
 import { fmtClock } from '../domain/timing'
+import { fmtDate, fmtTime, zoneSuffix } from '../domain/time'
 import { useServer, useStore, useUi } from '../store/context'
 import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
@@ -45,13 +46,15 @@ export function HistoryModal() {
 
   const closed = server.closedThisShift
   const siteName = (id: string) => server.sites.find((s) => s.id === id)?.name ?? id
+  // Site time (API-CONTRACT.md §9). The date filter compares the same date the row shows.
+  const zone = (id: string) => server.sites.find((s) => s.id === id)?.timeZone
 
   const sites = Array.from(new Set(closed.map((c) => c.siteId))).map((id) => ({ id, name: siteName(id) }))
   const operators = Array.from(new Map(closed.map((c) => [c.operator.id, c.operator])).values())
 
   const q = query.trim().toLowerCase()
   const filtered = closed.filter((c) => {
-    if (date && c.closedAt.slice(0, 10) !== date) return false
+    if (date && fmtDate(c.closedAt, zone(c.siteId)) !== date) return false
     if (siteId !== 'all' && c.siteId !== siteId) return false
     if (priority !== 'all' && derivePriority(c) !== priority) return false
     if (operatorId !== 'all' && c.operator.id !== operatorId) return false
@@ -132,7 +135,9 @@ export function HistoryModal() {
                     onClick={() => openRow(c)}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRow(c) } }}
                   >
-                    <td className="mono">{c.closedAt.slice(0, 10)} {c.closedAt.slice(11, 16)}</td>
+                    <td className="mono">
+                      {fmtDate(c.closedAt, zone(c.siteId))} {fmtTime(c.closedAt, zone(c.siteId))}{zoneSuffix(c.closedAt, zone(c.siteId))}
+                    </td>
                     <td>{siteName(c.siteId)}</td>
                     <td className="mono">{derivePriority(c)}</td>
                     <td>{c.alertTitle}</td>

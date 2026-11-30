@@ -2,6 +2,7 @@ import type { Snapshot } from '../api/types'
 import { UNATTENDED_ALARM_SEC } from '../domain/constants'
 import { escalationTier, laneLetter } from '../domain/rules'
 import { fmtClock, unattendedStreakSec } from '../domain/timing'
+import { fmtTime } from '../domain/time'
 import { useNow } from '../hooks/useNow'
 import { useStore } from '../store/context'
 import { activePage, mostEscalatedIncident } from '../store/selectors'
@@ -47,8 +48,7 @@ export function EscalationBar({ server }: { server: Snapshot }) {
 
   const page = activePage(server)
   if (!page) return null
-  const t = new Date(page.pagedAt)
-  const hhmm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`
+  const hhmm = fmtTime(page.pagedAt) // desk time: a page is about the operator's shift, not a site
   return (
     <div className="escalation-band critical" role="alert" aria-live="assertive">
       <span aria-hidden="true">■</span>

@@ -1,6 +1,7 @@
 import type { Alert, Camera, CameraStatus, Incident, LedgerEvent, Site, Snapshot, WatchScore } from '../api/types'
 import { escalationTier, sortAlerts } from '../domain/rules'
 import { unattendedStreakSec } from '../domain/timing'
+import { hourOf, type Zone } from '../domain/time'
 
 export const incidentsByLane = (s: Snapshot): Incident[] =>
   [...s.incidents].sort((a, b) => a.laneIndex - b.laneIndex)
@@ -78,13 +79,12 @@ export function shiftReportKpis(s: Snapshot): ShiftReportKpis {
 }
 
 /** Count of incidents closed per hour-of-day (0-23), for the "incidents by hour" histogram.
- * Reads the hour straight off the ISO string (matches every other timestamp
- * display in the app, e.g. this modal's own table rows) rather than
- * `Date#getHours()`, which would read it in the machine's local timezone —
- * inconsistent with the rest of the UI and a source of test flakiness. */
-export function closedByHour(s: Snapshot): number[] {
+ * In the desk's zone, like the top-bar clock: the chart is about the
+ * operator's shift, which can span sites in other zones (API-CONTRACT.md §9).
+ * `tz` exists for tests, which must not depend on the machine's zone. */
+export function closedByHour(s: Snapshot, tz?: Zone): number[] {
   const counts = new Array(24).fill(0) as number[]
-  for (const c of s.closedThisShift) counts[Number(c.closedAt.slice(11, 13))]!++
+  for (const c of s.closedThisShift) counts[hourOf(c.closedAt, tz)]!++
   return counts
 }
 
