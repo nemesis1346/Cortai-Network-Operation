@@ -3,6 +3,7 @@ import type { TranscriptSpeaker } from '../api/types'
 import { LADDER_STAGES } from '../domain/constants'
 import { ledgerKindLabel } from '../domain/rules'
 import { fmtClock, plural } from '../domain/timing'
+import { fmtDate, fmtTime, zoneSuffix } from '../domain/time'
 import { useStore, useUi } from '../store/context'
 import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
@@ -45,7 +46,9 @@ export function RecordModal() {
   const twoWay = ledger.some((e) => e.text.includes('Two-way'))
   // The closing-memo ledger line duplicates `inc.memo`, shown separately below.
   const notes = ledger.filter((e) => e.kind === 'note' && !e.text.startsWith('Closing memo'))
-  const time = (iso: string) => iso.slice(11, 19)
+  // Site time (API-CONTRACT.md §9); the Operator tab's "Opened" names the
+  // zone when it isn't the desk's, which tells the reader how to read the rest.
+  const time = (iso: string) => fmtTime(iso, site.timeZone, true)
 
   const copyLink = () => {
     const link = `${location.origin}/records/${inc.id}`
@@ -173,7 +176,7 @@ export function RecordModal() {
               <h4>Handled by</h4>
               <p>
                 Operator: {operator.name} · desk {operator.desk}<br />
-                Opened: {time(inc.openedAt)}<br />
+                Opened: {fmtDate(inc.openedAt, site.timeZone)} {time(inc.openedAt)}{zoneSuffix(inc.openedAt, site.timeZone)}<br />
                 Duration: {fmtClock(duration)}<br />
                 Attended {fmtClock(inc.attendedSec)} of {fmtClock(duration)} across {inc.visits} visit(s)
               </p>

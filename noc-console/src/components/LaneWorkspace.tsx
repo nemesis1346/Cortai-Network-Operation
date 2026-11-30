@@ -2,6 +2,7 @@ import { memo, useMemo, useState, type CSSProperties } from 'react'
 import type { Alert, Incident, LedgerEvent, RiskFactorWeight, Snapshot, TranscriptLine, TranscriptSpeaker } from '../api/types'
 import { derivePriority, ladderLabel, laneLetter, ledgerKindLabel } from '../domain/rules'
 import { attendedSec, fmtClock, incidentAgeSec, plural, secondsToNextStage, unattendedSec } from '../domain/timing'
+import { fmtTime, zoneSuffix, type Zone } from '../domain/time'
 import { streamUrlFor } from '../domain/video'
 import { useHoldToArm } from '../hooks/useHoldToArm'
 import { useHoldToTalk } from '../hooks/useHoldToTalk'
@@ -54,6 +55,8 @@ export function LaneWorkspace({ inc, alert, server }: { inc: Incident; alert: Al
   const dispatchAvailable = inc.ladder.status !== 'complete'
   const accent = LANE_ACCENT[inc.laneIndex] ?? 'lane-a'
   const site = server.sites.find((s) => s.id === inc.siteId)
+  // The log below is in site time; say so once, when that isn't the desk's zone (§9).
+  const siteZone = zoneSuffix(inc.openedAt, site?.timeZone)
   const camera = server.cameras.find((c) => c.id === inc.cameraId)
   const watch = server.watch.find((w) => w.siteId === inc.siteId)
   const micOn = server.micOwnerIncidentId === inc.id
@@ -91,6 +94,9 @@ export function LaneWorkspace({ inc, alert, server }: { inc: Incident; alert: Al
           <b className="ws-site">{shortSite(site?.name ?? inc.siteId)}</b>
           <span className="ws-summary">{alert.title}</span>
         </div>
+        {siteZone && (
+          <span className="ws-open mono" title="Times in this lane are the site's local time">Site time{siteZone}</span>
+        )}
         <span className="ws-open mono" title={`Attended ${fmtClock(att)} · Unattended ${fmtClock(unatt)}`}>
           Open {fmtClock(age)}
         </span>
@@ -125,7 +131,7 @@ export function LaneWorkspace({ inc, alert, server }: { inc: Incident; alert: Al
             {thumbs.length ? (
               thumbs.map((e, ix) => (
                 <span key={e.id} className={`thumb thumb-${e.kind} ${ix === 0 ? 'new' : ''}`} title={e.description}>
-                  <i>{e.capturedAt.slice(11, 16)}</i>
+                  <i>{fmtTime(e.capturedAt, site?.timeZone)}</i>
                 </span>
               ))
             ) : (
@@ -148,7 +154,7 @@ export function LaneWorkspace({ inc, alert, server }: { inc: Incident; alert: Al
                 </button>
               ))}
             </div>
-            {watchTab === 'timeline' ? <TimelineLog groups={timelineGroups} /> : <TranscriptLog lines={transcript} />}
+            {watchTab === 'timeline' ? <TimelineLog groups={timelineGroups} tz={site?.timeZone} /> : <TranscriptLog lines={transcript} tz={site?.timeZone} />}
           </div>
         </div>
 
@@ -288,14 +294,15 @@ export function LaneWorkspace({ inc, alert, server }: { inc: Incident; alert: Al
 /* Point 5: the log, its rows and the note field are their own memoised
  * components. The workspace above re-renders every second (its clocks) and
  * on every server event; these re-render only when their own data changes,
- * and a new log line renders just that line. */
+ * and a new log line renders just that line. `tz` is the site's zone: log
+ * times are site time (API-CONTRACT.md §9). */
 
-const TimelineLog = memo(function TimelineLog({ groups }: { groups: LedgerGroup[] }) {
+const TimelineLog = memo(function TimelineLog({ groups, tz }: { groups: LedgerGroup[]; tz: Zone }) {
   return (
     <div className="ledger">
       {groups.length ? (
         groups.map((g) =>
-          g.kind === 'stills' ? <StillsRow key={g.events[0]!.id} events={g.events} /> : <LedgerRow key={g.event.id} event={g.event} />,
+          g.kind === 'stills' ? <StillsRow key={g.events[0]!.id} events={g.events} tz={tz} /> : <LedgerRow key={g.event.id} event={g.event} tz={tz} />,
         )
       ) : (
         <p className="empty">No events yet.</p>
@@ -304,27 +311,27 @@ const TimelineLog = memo(function TimelineLog({ groups }: { groups: LedgerGroup[
   )
 })
 
-const LedgerRow = memo(function LedgerRow({ event }: { event: LedgerEvent }) {
+const LedgerRow = memo(function LedgerRow({ event, tz }: { event: LedgerEvent; tz: Zone }) {
   return (
     <div className={`led ${event.kind}`}>
-      <span className="ts mono">{event.at.slice(11, 19)}</span>
+      <span className="ts mono">{fmtTime(event.at, tz, true)}</span>
       <span><i>{ledgerKindLabel(event.kind)}</i>{event.text}</span>
     </div>
   )
 })
 
-const TranscriptLog = memo(function TranscriptLog({ lines }: { lines: TranscriptLine[] }) {
+const TranscriptLog = memo(function TranscriptLog({ lines, tz }: { lines: TranscriptLine[]; tz: Zone }) {
   return (
     <div className="ledger" role="log" aria-live="polite">
-      {lines.length ? lines.map((l) => <TranscriptRow key={l.id} line={l} />) : <p className="empty">No transcript yet.</p>}
+      {lines.length ? lines.map((l) => <TranscriptRow key={l.id} line={l} tz={tz} />) : <p className="empty">No transcript yet.</p>}
     </div>
   )
 })
 
-const TranscriptRow = memo(function TranscriptRow({ line }: { line: TranscriptLine }) {
+const TranscriptRow = memo(function TranscriptRow({ line, tz }: { line: TranscriptLine; tz: Zone }) {
   return (
     <div className={`tline ${line.speaker}`}>
-      <span className="ts mono">{line.at.slice(11, 19)}</span>
+      <span className="ts mono">{fmtTime(line.at, tz, true)}</span>
       <span className="who">{SPEAKER_LABEL[line.speaker]}</span>
       <span className="tx">{line.text}</span>
     </div>
@@ -360,20 +367,20 @@ const NoteField = memo(function NoteField({ accent, label }: { accent: string; l
   )
 })
 
-function StillsRow({ events }: { events: LedgerEvent[] }) {
+function StillsRow({ events, tz }: { events: LedgerEvent[]; tz: Zone }) {
   const [open, setOpen] = useState(false)
   const first = events[events.length - 1]!
   const last = events[0]!
   return (
     <div className="led still-group">
       <button className="still-summary" onClick={() => setOpen((v) => !v)}>
-        <span>{plural(events.length, 'still')} captured · {first.at.slice(11, 16)}–{last.at.slice(11, 16)}</span>
+        <span>{plural(events.length, 'still')} captured · {fmtTime(first.at, tz)}–{fmtTime(last.at, tz)}</span>
         <span className="disclosure" aria-hidden="true">{open ? '▾' : '▸'}</span>
       </button>
       {open &&
         events.map((e) => (
           <div key={e.id} className="led still">
-            <span className="ts mono">{e.at.slice(11, 19)}</span>
+            <span className="ts mono">{fmtTime(e.at, tz, true)}</span>
             <span>{e.text}</span>
           </div>
         ))}

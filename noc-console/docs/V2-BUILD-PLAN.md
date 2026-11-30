@@ -1121,3 +1121,24 @@ files were overwritten under the same names; they were unreferenced since Parts 
 
 Not changed, noted: History and the Record show times as UTC (`at.slice(11, 16)`), while the top bar's
 shift clock is local. That's `API-CONTRACT.md` §9's open time-and-locale question, not a point-6 item.
+
+### Time display, 30 Nov (follow-up to the note above)
+
+Done, as `API-CONTRACT.md` §9 recommended: **site time for what belongs to a site, desk time for what
+belongs to the shift.** Before this, every timestamp showed the UTC digits of its ISO string, so an
+incident closed at 10:29 on the top-bar clock (Toronto) showed as 15:29 in History.
+
+- **New optional `Site.timeZone`** (IANA). The mock's and the load fixture's sites are all in Ontario, so
+  they carry `America/Toronto`. **The backend needs to send it.** Without it, times fall back to desk time.
+- **Site time:** lane timeline, transcript, evidence, the Record, History (rows and date filter), Shift
+  report rows. **Desk time:** top-bar clock, incidents-by-hour chart, "Desk N paged at".
+- **Zone labels appear only when they'd be needed.** History and Shift report rows and the Record's
+  "Opened" line add `EST` and similar, and the lane header shows "Site time EST", only when the site's
+  zone differs from the desk's at that instant.
+- **Deliberate consequence:** with a desk in another zone, the hour chart (desk hours) and the table rows
+  under it (site times, labelled) don't line up hour for hour. The chart is about the operator's shift.
+- All formatting is in `src/domain/time.ts` (cached `Intl` formatters, 4 tests). `closedByHour` takes
+  a zone so its test no longer depends on the machine's zone.
+- Checked in Chrome with the desk in Toronto (no labels, times match the clock), UTC and Tokyo (site time,
+  labelled EST), and Guayaquil (same offset as EST in winter, so correctly no label). In every zone the
+  History date filter keeps the row whose date it shows.

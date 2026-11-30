@@ -1,5 +1,6 @@
 import { derivePriority } from '../domain/rules'
 import { fmtClock } from '../domain/timing'
+import { fmtTime, zoneSuffix } from '../domain/time'
 import { useServer, useStore, useUi } from '../store/context'
 import { closedByHour, shiftReportKpis } from '../store/selectors'
 import { useEscapeLayer } from '../hooks/useEscapeLayer'
@@ -14,10 +15,10 @@ function buildSummaryText(server: NonNullable<ReturnType<typeof useServer>>): st
     '',
     'Closed this shift:',
     ...server.closedThisShift.map((c) => {
-      const site = server.sites.find((s) => s.id === c.siteId)?.name ?? c.siteId
+      const site = server.sites.find((s) => s.id === c.siteId)
       const p = derivePriority(c)
-      const t = c.closedAt.slice(11, 16)
-      return `- ${t} · ${site} · ${p} · ${c.alertTitle} · attended ${fmtClock(c.attendedSec)}`
+      const t = fmtTime(c.closedAt, site?.timeZone) + zoneSuffix(c.closedAt, site?.timeZone)
+      return `- ${t} · ${site?.name ?? c.siteId} · ${p} · ${c.alertTitle} · attended ${fmtClock(c.attendedSec)}`
     }),
   ]
   return lines.join('\n')
@@ -94,11 +95,11 @@ export function ShiftReportModal() {
               </thead>
               <tbody>
                 {server.closedThisShift.map((c) => {
-                  const site = server.sites.find((s) => s.id === c.siteId)?.name ?? c.siteId
+                  const site = server.sites.find((s) => s.id === c.siteId)
                   return (
                     <tr key={c.incidentId}>
-                      <td className="mono">{c.closedAt.slice(11, 16)}</td>
-                      <td>{site}</td>
+                      <td className="mono">{fmtTime(c.closedAt, site?.timeZone)}{zoneSuffix(c.closedAt, site?.timeZone)}</td>
+                      <td>{site?.name ?? c.siteId}</td>
                       <td className="mono">{derivePriority(c)}</td>
                       <td>{c.alertTitle}</td>
                       <td className="mono">{fmtClock(c.attendedSec)}</td>

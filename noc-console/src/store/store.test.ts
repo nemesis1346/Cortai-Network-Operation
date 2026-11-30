@@ -420,7 +420,7 @@ describe('shift report (v2 Part 7)', () => {
     const id = server(store).incidents[0]!.id
     store.openCloseout(id)
     await store.submitCloseout('Closing memo at three in the morning, long enough.', [])
-    const hours = closedByHour(server(store))
+    const hours = closedByHour(server(store), 'UTC')
     expect(hours[3]).toBe(1)
     expect(hours.reduce((a, b) => a + b, 0)).toBe(1)
   })
