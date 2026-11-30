@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
 import { useServer, useStore, useUi } from '../store/context'
+import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
 /** Replaces window.confirm() for a mic hand-off across lanes (audit C7):
  * the native dialog blocked the whole page, including other lanes' countdowns. */
@@ -9,14 +9,7 @@ export function MicConfirmDialog() {
   const ui = useUi()
   const c = ui.micConfirm
 
-  useEffect(() => {
-    if (!c) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') store.cancelMicMove()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [c, store])
+  useEscapeLayer(!!c, () => store.cancelMicMove())
 
   if (!c || !server) return null
   const from = server.incidents.find((i) => i.id === c.fromIncidentId)

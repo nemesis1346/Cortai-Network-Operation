@@ -4,6 +4,7 @@ import { derivePriority, laneLetter } from '../domain/rules'
 import type { NocStore } from '../store/store'
 import { useConnection, useServer, useStore, useUi } from '../store/context'
 import { incidentsByLane, mostEscalatedIncident } from '../store/selectors'
+import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
 interface Command {
   id: string
@@ -165,6 +166,8 @@ export function CommandPalette() {
 
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups])
 
+  useEscapeLayer(ui.paletteOpen && !!server, () => store.setPaletteOpen(false))
+
   if (!ui.paletteOpen || !server) return null
 
   const close = () => store.setPaletteOpen(false)
@@ -178,10 +181,7 @@ export function CommandPalette() {
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      close()
-    } else if (e.key === 'ArrowDown') {
+    if (e.key === 'ArrowDown') {
       e.preventDefault()
       setActiveIndex((i) => Math.min(i + 1, flat.length - 1))
       setPendingId(null)

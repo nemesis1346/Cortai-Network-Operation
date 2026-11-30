@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
 import { derivePriority } from '../domain/rules'
 import { fmtClock } from '../domain/timing'
 import { useServer, useStore, useUi } from '../store/context'
 import { closedByHour, shiftReportKpis } from '../store/selectors'
+import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
 function buildSummaryText(server: NonNullable<ReturnType<typeof useServer>>): string {
   const kpis = shiftReportKpis(server)
@@ -35,14 +35,7 @@ export function ShiftReportModal() {
   const server = useServer()
   const ui = useUi()
 
-  useEffect(() => {
-    if (!ui.shiftReportOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') store.setShiftReportOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [ui.shiftReportOpen, store])
+  useEscapeLayer(ui.shiftReportOpen, () => store.setShiftReportOpen(false))
 
   if (!ui.shiftReportOpen || !server) return null
 

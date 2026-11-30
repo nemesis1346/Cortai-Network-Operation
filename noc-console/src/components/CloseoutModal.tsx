@@ -5,6 +5,7 @@ import { laneLetter } from '../domain/rules'
 import { attendedSec, fmtClock, incidentAgeSec, unattendedSec } from '../domain/timing'
 import { useNow } from '../hooks/useNow'
 import { useServer, useStore, useUi } from '../store/context'
+import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
 const STEPS: { id: NextStepId; label: string; hint: string }[] = [
   { id: 'police', label: 'Forward to police', hint: 'Record plus plate and clip sent to the local detachment' },
@@ -55,15 +56,13 @@ export function CloseoutModal() {
     store.cancelCloseout()
   }
 
+  // Escape: the discard confirm first, then keepOpen (which itself asks
+  // before throwing away a typed memo).
+  useEscapeLayer(!!ui.closingIncidentId, () => (confirmDiscard ? setConfirmDiscard(false) : keepOpen()))
+
   useEffect(() => {
     if (!ui.closingIncidentId) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        if (confirmDiscard) setConfirmDiscard(false)
-        else keepOpen()
-        return
-      }
       if (e.key !== 'Tab' || !dialogRef.current) return
       const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
         'button, input, textarea, [tabindex]:not([tabindex="-1"])',

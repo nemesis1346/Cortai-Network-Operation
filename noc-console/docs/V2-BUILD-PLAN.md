@@ -1085,3 +1085,39 @@ Full write-up, method and every number: `docs/PERFORMANCE.md`. Summary:
 
 The measuring driver (Playwright) isn't committed: it would add `playwright-core` as a dev dependency,
 which I've asked about rather than done.
+
+## Polish, 27 Nov (Yassine's point 6)
+
+### One Escape stack for every modal
+
+Every modal had its own window `keydown` listener, so with two open, one Escape closed both: Help (F1)
+over Shift report or Settings, the palette over anything, Help over the camera view. History had the
+only fix, by naming the two modals that could sit above it (Part 9). The dispatch confirm ignored Escape.
+
+`useEscapeLayer(active, onEscape)` (`src/hooks/useEscapeLayer.ts`): a layer joins one shared stack when
+it opens; a single capture-phase listener gives Escape to the top layer only. Each layer still decides
+what Escape means for itself (Closeout: the discard confirm first; Help: the lightbox first). The handler
+is read through a ref, so a re-render never moves a layer up the stack. All 12 Escape handlers moved
+onto it, History's special case included, and the dispatch confirm now cancels on Escape.
+
+Verified in Chrome with 8 stacked scenarios (25 checks): all pass on this branch. The same script run
+against `main` fails 6: both layers closing at once, and the dispatch confirm staying open.
+
+### Real screenshots for the 5 help articles
+
+`sign-in`, `sign-in-error`, `lock-screen` (dropped in Part 8: they showed a password field) and
+`history-list`, `incident-record` (dropped in Part 9: old filter chips, Export PDF, a hash line) are back
+in their articles, in their original places, taken from the current screens: headless Chrome against
+the mock, 2× pixel density, WebP. Each figure's hotspots are computed from the live elements' positions
+rather than placed by hand, and checked in the real Help lightbox (screenshots of each). The old image
+files were overwritten under the same names; they were unreferenced since Parts 8–9.
+
+### Two small bugs found along the way
+
+- **Lock screen never sent a code when locked within 30 s of signing in.** Its automatic send hit the
+  resend cooldown, and the screen said "Sending a fresh code…" forever. It now shows a countdown and
+  sends when the cooldown ends, which is what the lock-screen article promises.
+- **Record said "1 stills".** Now uses `plural()`.
+
+Not changed, noted: History and the Record show times as UTC (`at.slice(11, 16)`), while the top bar's
+shift clock is local. That's `API-CONTRACT.md` §9's open time-and-locale question, not a point-6 item.

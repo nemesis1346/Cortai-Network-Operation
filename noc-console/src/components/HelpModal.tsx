@@ -5,6 +5,7 @@ import { renderHelpBody } from '../domain/helpRender'
 import { useHelpContent } from '../hooks/useHelpContent'
 import { useAuth, useConnection, useServer, useStore, useUi } from '../store/context'
 import { mostEscalatedIncident } from '../store/selectors'
+import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
 function HelpTree({
   content, articleId, expanded, onToggleSection, onSelect,
@@ -190,14 +191,13 @@ export function HelpModal() {
     if (articleId && !query) titleRef.current?.focus()
   }, [articleId, query])
 
+  // Escape: the figure lightbox first, then Help itself.
+  useEscapeLayer(ui.helpOpen, () => (lightboxId ? setLightboxId(null) : close()))
+
   useEffect(() => {
     if (!ui.helpOpen) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        if (lightboxId) setLightboxId(null)
-        else close()
-      } else if (e.key === '/' && document.activeElement !== searchRef.current) {
+      if (e.key === '/' && document.activeElement !== searchRef.current) {
         e.preventDefault()
         searchRef.current?.focus()
       }

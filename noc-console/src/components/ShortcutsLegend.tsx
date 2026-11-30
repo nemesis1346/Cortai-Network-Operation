@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
 import { useStore, useUi } from '../store/context'
+import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
 const SHORTCUTS: [string, string][] = [
   ['A / B / C', 'Focus lane A, B or C'],
@@ -22,14 +22,7 @@ export function ShortcutsLegend() {
   const store = useStore()
   const ui = useUi()
 
-  useEffect(() => {
-    if (!ui.shortcutsOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') store.setShortcutsOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [ui.shortcutsOpen, store])
+  useEscapeLayer(ui.shortcutsOpen, () => store.setShortcutsOpen(false))
 
   if (!ui.shortcutsOpen) return null
   return (

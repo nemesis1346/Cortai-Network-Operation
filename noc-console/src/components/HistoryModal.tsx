@@ -3,6 +3,7 @@ import type { ClosedIncidentSummary } from '../api/types'
 import { derivePriority, type QueuePriority } from '../domain/rules'
 import { fmtClock } from '../domain/timing'
 import { useServer, useStore, useUi } from '../store/context'
+import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
 const PRIORITIES: QueuePriority[] = ['P1', 'P2', 'P3', 'P4']
 
@@ -35,18 +36,10 @@ export function HistoryModal() {
     setQuery('')
   }, [open])
 
-  useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      // Don't steal Escape from a Record or Help opened on top of this list
-      // (F1 routes to incident-records while History is open) — whichever's
-      // on top closes first; a second press then closes History.
-      const top = store.getState().ui
-      if (e.key === 'Escape' && !top.record && !top.helpOpen) store.setHistoryOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, store])
+  // A Record or Help opened on top of this list takes Escape first; a
+  // second press closes History. That used to be special-cased here by name
+  // (the pattern point 6 generalised); the shared stack does it for every layer.
+  useEscapeLayer(open, () => store.setHistoryOpen(false))
 
   if (!open || !server) return null
 

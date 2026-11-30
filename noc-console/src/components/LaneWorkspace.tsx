@@ -11,6 +11,7 @@ import { useConnection, useStore } from '../store/context'
 import { groupLedger, type LedgerGroup } from '../store/selectors'
 import { CommsDock } from './CommsDock'
 import { VideoSlot } from './VideoSlot'
+import { useEscapeLayer } from '../hooks/useEscapeLayer'
 
 const LANE_ACCENT = ['lane-a', 'lane-b', 'lane-c'] as const
 const WEIGHT_BARS: Record<RiskFactorWeight, number> = { high: 3, medium: 2, low: 1 }
@@ -41,6 +42,8 @@ export function LaneWorkspace({ inc, alert, server }: { inc: Incident; alert: Al
   const now = useNow()
   const [watchTab, setWatchTab] = useState<'timeline' | 'transcript'>('timeline')
   const [confirmDispatchOpen, setConfirmDispatchOpen] = useState(false)
+  // The dispatch confirm had no Escape at all; now Escape cancels it (never confirms).
+  useEscapeLayer(confirmDispatchOpen, () => setConfirmDispatchOpen(false))
 
   const letter = laneLetter(inc)
   const priority = derivePriority(alert)
