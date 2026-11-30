@@ -31,6 +31,17 @@ Real video: `VITE_GO2RTC_URL=http://localhost:1984 npm run dev` plays every came
 Scale check: `npm run perf:build` builds the 48-camera / 200-alert load fixture with a perf probe;
 method, numbers and what was fixed are in `docs/PERFORMANCE.md`.
 
+Browser scripts (headless Google Chrome via `playwright-core`; no browser download, `CHROME_PATH` to
+use another Chrome or Chromium). Each starts and stops the servers it needs, on ports that don't clash
+with your `npm run dev`:
+```bash
+npm run perf -- [--http] [--cpu 1,4] [--scenarios idle,standard,stress] [--window 20] [--out f.json]
+                     # the scale check, after npm run perf:build (docs/PERFORMANCE.md)
+npm run check:escape # stacked modals: one Escape closes only the top layer; exits 1 on failure
+npm run help:shots   # re-shoot the 5 sign-in/lock/History/Record help figures, hotspots included,
+                     # into public/help (--out <dir> to write elsewhere); review with git diff
+```
+
 ## Structure
 ```
 src/api/types.ts          Proposed backend contract (entities, ServerEvent, commands)
@@ -43,6 +54,7 @@ src/hooks/useGo2rtcStream WebRTC to go2rtc for VideoSlot; health from decoded fr
 video/                    go2rtc.yaml + README: a local go2rtc playing a file as every camera
 src/api/mock/loadFixture  Scale-check fixture: seeded 48 cameras, 200 alerts, event bursts (docs/PERFORMANCE.md)
 src/perf/probe.tsx        Perf-build-only probe: commits, frames, long tasks, input latency on window.__nocPerf
+scripts/browser/          Headless-Chrome scripts: perf (drives the probe), check-escape, help-shots
 src/domain/               Pure rules: queue priority, memo check, callout, timing, ledger grouping,
                            appearance (theme/typeface persistence), help (types, context-sensitive
                            article picker, search) + helpRender.tsx (the Markdown-subset renderer)

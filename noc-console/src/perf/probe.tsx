@@ -14,7 +14,7 @@ import { Profiler, type ProfilerOnRenderCallback, type ReactNode } from 'react'
  * - long tasks (main thread blocked > 50 ms), from the browser itself,
  * - input latency: Event Timing entries (keypress/click to next paint),
  *   the same measurement Chrome's INP is built on.
- * scripts/perf-measure.mjs drives it; docs/PERFORMANCE.md has the method.
+ * scripts/browser/perf.mjs (npm run perf) drives it; docs/PERFORMANCE.md has the method.
  */
 const commits: number[] = []
 const frames: number[] = []
