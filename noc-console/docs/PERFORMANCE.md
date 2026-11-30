@@ -40,10 +40,11 @@ rate yet, so 50/s is a guess at a busy estate and 200/s is deliberately past it.
   serves the fixture (`NOC_FIXTURE=load NOC_BURST=… npm run stub`) and the app talks to it over REST +
   WebSocket (Vite mode `perf-http`). In HTTP mode no mock code runs in the page.
 
-Reproduce: `npm run perf:build`, then serve `dist-perf` (mock) or `dist-perf-http` plus the stub (HTTP)
-and open `/?burst=200&seed=1`. `window.__nocPerf.reset()` and `.report()` give the numbers. The
-Playwright driver that automated the runs isn't in the repo yet (it would add `playwright-core` as a
-dev dependency, which needs a yes first).
+Reproduce: `npm run perf:build`, then `npm run perf` (mock) or `npm run perf -- --http` (HTTP; it starts
+the stub itself, fresh for each scenario). That's the driver behind every table below
+(`scripts/browser/perf.mjs`). `--cpu 1`, `--scenarios stress`, `--window 10` narrow a run and `--out f.json`
+keeps the raw numbers. By hand: serve `dist-perf` and open `/?burst=200&seed=1`; `window.__nocPerf.reset()`
+and `.report()` give the numbers.
 
 ## What was found and fixed
 

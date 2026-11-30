@@ -12,7 +12,10 @@
     "typecheck": "tsc -b --noEmit && tsc -p server --noEmit",
     "test": "vitest run",
     "contract:sync": "node scripts/sync-contract-types.mjs",
-    "perf:build": "vite build --mode perf --outDir dist-perf && vite build --mode perf-http --outDir dist-perf-http"
+    "perf:build": "vite build --mode perf --outDir dist-perf && vite build --mode perf-http --outDir dist-perf-http",
+    "perf": "node scripts/browser/perf.mjs",
+    "check:escape": "node scripts/browser/check-escape.mjs",
+    "help:shots": "node scripts/browser/help-shots.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",
@@ -24,6 +27,7 @@
     "@types/react-dom": "^19.1.0",
     "@types/ws": "^8.5.13",
     "@vitejs/plugin-react": "^5.0.0",
+    "playwright-core": "^1.56.1",
     "tsx": "^4.20.3",
     "typescript": "~5.9.0",
     "vite": "^7.0.0",
