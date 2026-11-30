@@ -76,6 +76,12 @@ export interface Site {
    * (the existing default) as fallback.
    */
   ladderStages?: LadderStageDef[]
+  /**
+   * IANA zone of the site, e.g. "America/Toronto" (API-CONTRACT.md §9).
+   * Times that belong to the site show in it; absent, they show in the
+   * desk's own zone.
+   */
+  timeZone?: string
 }
 
 /* ---------- Alerts ---------- */

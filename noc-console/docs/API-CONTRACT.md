@@ -386,15 +386,26 @@ unattended lane, connection lost. Volume and mute belong in a settings surface, 
 repeat/escalation behavior (does a new-P1 chime repeat until acknowledged?) is a product call, not an
 engineering one — add to the sign-off memo's open-questions list if/when this gets scoped.
 
-## 9. Time & locale (recommendation)
+## 9. Time & locale (built 30 Nov; zone field needs backend confirmation)
 
-Wire format stays ISO-8601 UTC (`ISODate` in `types.ts` already, unchanged). Display: site-local time,
-not desk-local — matches `STATES.md`'s "all times are site-local" and is the only choice that makes
+Wire format stays ISO-8601 UTC (`ISODate` in `types.ts`, unchanged). Display: **site-local time, not
+desk-local**, which matches `STATES.md`'s "all times are site-local" and is the only choice that makes
 "After hours" chips and ladder timestamps mean the same thing regardless of where the operator's desk
-physically sits. Needs: each `Site` gaining an IANA timezone field when this is built for real: not
-present in `types.ts` today because nothing in phase 1's UI needs to convert a timestamp yet (everything
-renders relative — `fmtClock`, `age` — or as the desk's own local clock, which is correct for the shift
-clock specifically since that's about the operator's shift, not the site).
+physically sits.
+
+- **`Site.timeZone?: string`** (new, optional): the site's IANA zone, e.g. `"America/Toronto"`. **Backend:
+  please send it on every site.** When it's absent the UI falls back to the desk's own zone, so nothing
+  breaks without it, but sites in other zones would then show desk time.
+- **Site time:** everything that belongs to a site or its incidents: lane timeline, transcript and
+  evidence times, the Record, History rows (and the History date filter, which matches the date the row
+  shows), Shift report rows.
+- **Desk time:** what belongs to the operator's shift: the top-bar clock, the Shift report's
+  incidents-by-hour chart, "Desk N paged at".
+- **Labels:** a site time gets its zone abbreviation (`14:05 EST`) in History, the Shift report and the
+  Record's "Opened" line, and only when the site's zone differs from the desk's at that instant. A desk in
+  the same zone as its sites sees no labels.
+- All formatting is in `src/domain/time.ts`. Before 30 Nov the UI showed the UTC digits of the ISO
+  string, so History and the Record disagreed with the top-bar clock by the desk's UTC offset.
 
 ## 10. Offline behaviour (recommendation, grounded in `STATES.md` §8)
 
@@ -1144,6 +1155,12 @@ export interface Site {
    * (the existing default) as fallback.
    */
   ladderStages?: LadderStageDef[]
+  /**
+   * IANA zone of the site, e.g. "America/Toronto" (API-CONTRACT.md §9).
+   * Times that belong to the site show in it; absent, they show in the
+   * desk's own zone.
+   */
+  timeZone?: string
 }
 
 /* ---------- Alerts ---------- */

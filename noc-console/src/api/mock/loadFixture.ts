@@ -75,7 +75,7 @@ export function seedLoad(now: number, seed: number): { sites: Site[]; cameras: C
   for (let s = 0; s < LOAD_SITES; s++) {
     const id = `ls${s}`
     const ids = Array.from({ length: LOAD_CAMERAS_PER_SITE }, (_, n) => camId(s, n))
-    sites.push({ id, name: `${10 + s * 7} ${STREETS[s % STREETS.length]}`, locality: pick(r, LOCALITIES), cameraIds: ids })
+    sites.push({ id, name: `${10 + s * 7} ${STREETS[s % STREETS.length]}`, locality: pick(r, LOCALITIES), cameraIds: ids, timeZone: 'America/Toronto' })
     ids.forEach((cid, n) => {
       const roll = r()
       const status: CameraStatus = roll < 0.06 ? 'offline' : roll < 0.12 ? 'fault' : roll < 0.3 ? 'motion' : 'live'

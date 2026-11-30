@@ -3,6 +3,9 @@ import type { Alert, Camera, EvidenceKind, ISODate, Site, WatchScore } from '../
 
 const ago = (now: number, sec: number): ISODate => new Date(now - sec * 1000).toISOString()
 
+/** Every seeded site is in Ontario (API-CONTRACT.md §9: times show in the site's zone). */
+const SITE_ZONE = 'America/Toronto'
+
 type CamSeed = [id: string, name: string, status: Camera['status'], masked?: boolean]
 const SITE_SEEDS: { id: string; name: string; locality: string; cams: CamSeed[]; ladderAtSec?: number[] }[] = [
   { id: 's1', name: '138 Hope St N', locality: 'Port Hope', cams: [['07', 'Gate / driveway', 'motion'], ['08', 'Rear yard', 'live'], ['09', 'Loading door', 'live']] },
@@ -28,7 +31,7 @@ export function seedEstate(now: number, go2rtcUrl?: string): { sites: Site[]; ca
     const ladderStages = overrides
       ? LADDER_STAGES.map((stage, i) => (i < 3 && overrides[i] !== undefined ? { ...stage, atSec: overrides[i] } : stage))
       : undefined
-    sites.push({ id: s.id, name: s.name, locality: s.locality, cameraIds: s.cams.map((c) => c[0]), ladderStages })
+    sites.push({ id: s.id, name: s.name, locality: s.locality, cameraIds: s.cams.map((c) => c[0]), ladderStages, timeZone: SITE_ZONE })
     for (const [id, name, status, masked] of s.cams) {
       const down = status === 'fault' || status === 'offline'
       cameras.push({
