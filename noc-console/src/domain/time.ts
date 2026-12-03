@@ -41,36 +41,65 @@ const PART_OPTS: Intl.DateTimeFormatOptions = {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
 }
 
-function parts(at: string | number, tz: Zone): Parts {
+/** The slow, authoritative path: Intl's own reading of an instant in a zone. */
+function intlParts(ms: number, tz: Zone): Parts {
   const out = {} as Parts
-  for (const p of formatter(tz, PART_OPTS).formatToParts(new Date(at))) {
+  for (const p of formatter(tz, PART_OPTS).formatToParts(new Date(ms))) {
     if (p.type in PART_OPTS) out[p.type as keyof Parts] = p.value
   }
   return out
 }
 
+/*
+ * Fast path. formatToParts costs microseconds a call, and the lane log
+ * formats one time per row: switching lanes re-renders the whole log, so at
+ * 200 events/s and 4× CPU it added ~25% render time (PERFORMANCE.md, 3 Dec).
+ * Instead, ask Intl for the zone's UTC offset once per 15-minute block and
+ * do the rest with Date's UTC getters. Exact, because offsets only ever
+ * change on a quarter hour (DST, and the :30 / :45 zones).
+ */
+const QUARTER_MS = 15 * 60_000
+const offsets = new Map<string, number>()
+
+/** Minutes east of UTC for `tz` at that instant (DST-aware). */
+function offsetMin(ms: number, tz: Zone): number {
+  const block = Math.floor(ms / QUARTER_MS)
+  const key = `${tz ?? ''}|${block}`
+  let off = offsets.get(key)
+  if (off === undefined) {
+    const at = block * QUARTER_MS
+    const p = intlParts(at, tz)
+    off = Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - at) / 60_000)
+    if (offsets.size > 5000) offsets.clear() // a few zones × a shift's worth of blocks; never near this
+    offsets.set(key, off)
+  }
+  return off
+}
+
+/** The wall clock in `tz`, as a Date whose UTC fields read as that wall clock. */
+function wall(at: string | number, tz: Zone): Date {
+  const ms = typeof at === 'number' ? at : Date.parse(at)
+  return new Date(ms + offsetMin(ms, tz) * 60_000)
+}
+
+const two = (n: number) => (n < 10 ? `0${n}` : String(n))
+
 /** "14:05" or, with seconds, "14:05:09". 24-hour. */
 export function fmtTime(at: string | number, tz?: Zone, seconds = false): string {
-  const p = parts(at, tz)
-  return seconds ? `${p.hour}:${p.minute}:${p.second}` : `${p.hour}:${p.minute}`
+  const d = wall(at, tz)
+  const hm = `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`
+  return seconds ? `${hm}:${two(d.getUTCSeconds())}` : hm
 }
 
 /** "2026-11-30", the calendar date in that zone (matches `<input type="date">`). */
 export function fmtDate(at: string | number, tz?: Zone): string {
-  const p = parts(at, tz)
-  return `${p.year}-${p.month}-${p.day}`
+  const d = wall(at, tz)
+  return `${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`
 }
 
 /** Hour of day, 0–23, in that zone. */
 export function hourOf(at: string | number, tz?: Zone): number {
-  return Number(parts(at, tz).hour)
-}
-
-/** Minutes east of UTC for `tz` at that instant (DST-aware). */
-function offsetMin(ms: number, tz: Zone): number {
-  const p = parts(ms, tz)
-  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second)
-  return Math.round((asUtc - Math.floor(ms / 1000) * 1000) / 60_000)
+  return wall(at, tz).getUTCHours()
 }
 
 /**
@@ -80,9 +109,15 @@ function offsetMin(ms: number, tz: Zone): number {
  */
 export function zoneSuffix(at: string | number, tz?: Zone, desk?: Zone): string {
   if (!tz) return ''
-  const ms = new Date(at).getTime()
+  const ms = typeof at === 'number' ? at : Date.parse(at)
   if (offsetMin(ms, tz) === offsetMin(ms, desk)) return ''
   const name = formatter(tz, { timeZoneName: 'short' }).formatToParts(new Date(ms))
     .find((p) => p.type === 'timeZoneName')?.value
   return name ? ` ${name}` : ''
+}
+
+/** Intl's own answer, for tests to check the fast path against. */
+export const intlForTest = (ms: number, tz: Zone) => {
+  const p = intlParts(ms, tz)
+  return { time: `${p.hour}:${p.minute}:${p.second}`, date: `${p.year}-${p.month}-${p.day}` }
 }
