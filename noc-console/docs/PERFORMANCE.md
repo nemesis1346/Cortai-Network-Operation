@@ -166,4 +166,26 @@ How to read these:
   which is why the scenarios bracket it), and video decode cost (the fixture's cameras have no stream
   URLs; go2rtc decoding is GPU/media-pipeline work, separate from React).
 - **The real event rate is the number to get.** Everything above is relative to a guessed 50/s and a
-  deliberate 200/s. One hour of real event logs from a busy estate would turn these into real targets.
+  deliberate 200/s. **3 Dec, Yassine:** keep 50/s and 200/s as the stress targets; real logs will come
+  from Vaughan, the first site, once its A1000 is connected to the NOC server.
+
+## Re-check, 3 Dec
+
+Yassine re-ran HTTP stress at 4× CPU on his machine: **59.7 fps, no frame over 50 ms.** Two things came
+out of his review and a re-check here:
+
+- **The driver.** On a copy without dotfiles (a zip), `.env.perf*` were missing, so the HTTP bundle was
+  silently built in mock mode and `perf --http` timed out. The variables now live in the `perf:build`
+  script, and the probe reports what it was built as, so the driver refuses a wrong bundle at once with
+  "rebuild with `npm run perf:build`". The note step also timed out once for him: it now moves focus with
+  `focus()`/`blur()` instead of mouse clicks, and every step has its own timeout and names itself on failure.
+- **A regression from the time display fix (30 Nov), found and fixed.** Formatting every log time through
+  `Intl.formatToParts` cost 6.75 µs per timestamp (the old UTC slice: 0.03 µs). Switching lanes re-renders
+  the whole log, so at 4× stress render time went from ~20 to 24–27 ms/s in alternating runs against the
+  code before that fix. Now the zone's offset is cached per 15-minute block and the rest is plain date
+  arithmetic: **0.57 µs per timestamp**, checked against Intl to the second across DST changes and
+  :30/:45 zones. Alternating runs after the fix: 21.7–23.5 ms/s before vs 22.1–26.1 now, inside this
+  machine's run-to-run noise.
+
+This machine measured 51–54 fps at 4× stress on 3 Dec for *both* the pre-30-Nov code and today's, against
+56 on 26 Nov: the machine, not the code. Yassine's 59.7 is the better reference for a desk PC.

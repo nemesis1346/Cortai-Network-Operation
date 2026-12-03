@@ -200,10 +200,11 @@ Behaviour a backend must reproduce, per command:
 - **`setSiren(on: true)`** also halts the ladder: the operator has taken over the response.
 - **`requestDeskPage`** pages the second desk. Only one page can wait for acknowledgement at a time.
 
-### 2e. Session transport (proposed, needs Yassine's confirmation)
+### 2e. Session transport (confirmed, Yassine 3 Dec)
 
-The mock has no notion of a token, so nothing in the code decides this yet. Proposal, consistent with
-the endpoints above and standard for a same-origin web app:
+**Confirmed as written below.** The real backend stores its sessions server-side, as in the Lionston
+setup. Originally proposed 24 Nov, consistent with the endpoints above and standard for a same-origin
+web app:
 
 - **A cookie, not a bearer token.** `/auth/verify` sets a short-lived `noc_pending` cookie (10 min,
   the same window as the code) naming the verified operator. `/auth/desk` swaps it for `noc_session`.
@@ -225,9 +226,8 @@ the endpoints above and standard for a same-origin web app:
   restarted stub still accepts the browser's cookie. That's what makes "restart the stub, resync without
   a page reload" possible. A real backend stores its sessions and can do the same.
 
-If the Lionston flow Yassine mentioned on 1 Oct already fixes how sessions are carried (a bearer token,
-a different cookie name, a session lifetime), that wins over this proposal. Only §2e would change: the
-endpoints, bodies and error codes in §2b–§2d don't depend on it.
+The 24 Nov caveat (a Lionston flow with a bearer token or another cookie would win over this) is
+settled: Lionston also uses server-stored sessions, so nothing here changes.
 
 ## 3. Commands: existing vs. anticipated
 
@@ -313,7 +313,7 @@ is §2b–§2d.
 | `NETWORK_ERROR` | **Client only, no server sends it.** The request got no response, or a reply that isn't a `Result` (a proxy answering for a server that's down) | `HttpNocClient`, any command |
 
 The last three arrived with the HTTP client (24 Nov), the first code that can produce them. Session
-transport (§2e) is still a proposal, so `UNAUTHENTICATED` is too until Yassine confirms it.
+transport (§2e) was confirmed on 3 Dec, and `UNAUTHENTICATED` with it.
 
 The three "anticipated" codes this section used to list are resolved, none of them needed:
 
@@ -386,15 +386,15 @@ unattended lane, connection lost. Volume and mute belong in a settings surface, 
 repeat/escalation behavior (does a new-P1 chime repeat until acknowledged?) is a product call, not an
 engineering one — add to the sign-off memo's open-questions list if/when this gets scoped.
 
-## 9. Time & locale (built 30 Nov; zone field needs backend confirmation)
+## 9. Time & locale (built 30 Nov, confirmed 3 Dec)
 
 Wire format stays ISO-8601 UTC (`ISODate` in `types.ts`, unchanged). Display: **site-local time, not
 desk-local**, which matches `STATES.md`'s "all times are site-local" and is the only choice that makes
 "After hours" chips and ladder timestamps mean the same thing regardless of where the operator's desk
 physically sits.
 
-- **`Site.timeZone?: string`** (new, optional): the site's IANA zone, e.g. `"America/Toronto"`. **Backend:
-  please send it on every site.** When it's absent the UI falls back to the desk's own zone, so nothing
+- **`Site.timeZone?: string`** (new, optional): the site's IANA zone, e.g. `"America/Toronto"`. **Confirmed
+  3 Dec: the backend sends it on every site; all current sites are `America/Toronto`.** When it's absent the UI falls back to the desk's own zone, so nothing
   breaks without it, but sites in other zones would then show desk time.
 - **Site time:** everything that belongs to a site or its incidents: lane timeline, transcript and
   evidence times, the Record, History rows (and the History date filter, which matches the date the row
