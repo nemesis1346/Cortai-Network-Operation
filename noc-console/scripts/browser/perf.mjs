@@ -39,6 +39,29 @@ const preview = await start('vite', ['preview', '--outDir', outDir, '--port', St
 const browser = await launch({ args: ['--enable-precise-memory-info'] })
 const results = []
 let stub = null
+
+/** Runs one driver step; a failure names the run and the step instead of a bare Playwright timeout. */
+async function step(run, name, fn) {
+  try {
+    return await fn()
+  } catch (e) {
+    throw new Error(`${run}: step "${name}" failed: ${e.message.split('\n')[0]}`)
+  }
+}
+
+/** The bundle says what it was built as (src/perf/probe.tsx). A mock bundle
+ * served as dist-perf-http would never call the stub and just time out. */
+async function checkBuild(page, run) {
+  const build = await page.waitForFunction(() => window.__nocPerf?.build, null, { timeout: 10000 })
+    .then((h) => h.jsonValue())
+    .catch(() => null)
+  const want = HTTP ? { transport: 'http' } : { transport: 'mock', fixture: 'load' }
+  const ok = build && Object.entries(want).every(([k, v]) => build[k] === v)
+  if (!ok) {
+    throw new Error(`${run}: ${outDir}/ was built as ${build ? JSON.stringify(build) : 'a non-perf bundle'}, ` +
+      `expected ${JSON.stringify(want)}. Rebuild with \`npm run perf:build\`.`)
+  }
+}
 try {
   for (const cpu of cpus) {
     for (const sc of scenarios) {
@@ -49,13 +72,17 @@ try {
           env: { NOC_FIXTURE: 'load', NOC_BURST: String(sc.burst), NOC_SEED: '1' },
         })
       }
+      const run = `${HTTP ? 'http' : 'mock'} ${cpu}× ${sc.name}`
       const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
       const cdp = await page.context().newCDPSession(page)
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu })
       await page.goto(`http://localhost:${PORT}/?burst=${sc.burst}&seed=1`)
-      await signIn(page, 'op@example.com')
-      await page.locator('.ws-video').waitFor({ timeout: 30000 })
-      await page.waitForFunction(() => document.querySelectorAll('.lane-card').length === 2, null, { timeout: 30000 })
+      await checkBuild(page, run)
+      await step(run, 'sign in', () => signIn(page, 'op@example.com'))
+      await step(run, 'wait for the 3 lanes', async () => {
+        await page.locator('.ws-video').waitFor({ timeout: 30000 })
+        await page.waitForFunction(() => document.querySelectorAll('.lane-card').length === 2, null, { timeout: 30000 })
+      })
       const shape = await page.evaluate(() => ({
         queueRows: document.querySelectorAll('.queue-region .row').length,
         laneCards: document.querySelectorAll('.lane-card').length,
@@ -63,17 +90,26 @@ try {
       await page.waitForTimeout(WARMUP_MS)
       await page.evaluate(() => window.__nocPerf.reset())
 
+      // Operator activity. Focus moves with focus()/blur(), not mouse clicks:
+      // a click first waits for the page to accept input, which at 4× CPU over
+      // HTTP once ran out the 30 s action timeout (Yassine, 3 Dec). Keystrokes
+      // are still real key events, so input latency is measured the same way.
+      // Blurring matters: lane keys typed while the note has focus would land in it.
+      page.setDefaultTimeout(10000)
       const end = Date.now() + windowMs
       let k = 0
       while (Date.now() < end) {
-        await page.keyboard.press(['b', 'a', 'c', 'a'][k++ % 4])
+        const key = ['b', 'a', 'c', 'a'][k++ % 4]
+        await step(run, `switch to lane ${key.toUpperCase()}`, () => page.keyboard.press(key))
         await page.waitForTimeout(300)
         const note = page.locator('#note-in')
         if (await note.count()) {
-          await note.click()
-          await page.keyboard.type('subject at gate', { delay: 40 })
-          await page.keyboard.press('Escape')
-          await page.locator('body').click({ position: { x: 5, y: 5 } })
+          await step(run, 'type a note', async () => {
+            await note.focus()
+            await page.keyboard.type('subject at gate', { delay: 40 })
+            await page.keyboard.press('Escape')
+            await note.blur()
+          })
         }
         await page.waitForTimeout(1200)
       }
@@ -90,12 +126,15 @@ try {
       if (stub) { await stub.stop(); stub = null }
     }
   }
+} catch (e) {
+  console.error(e.message) // already says which run and step
+  process.exitCode = 1
 } finally {
   await browser.close()
   if (stub) await stub.stop()
   await preview.stop()
 }
-if (opt.out) {
+if (opt.out && results.length) {
   writeFileSync(String(opt.out), JSON.stringify(results, null, 2))
   console.log(`\nWrote ${results.length} results to ${opt.out}`)
 }
