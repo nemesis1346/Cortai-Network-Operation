@@ -43,6 +43,12 @@ const pct = (xs: number[], p: number) => {
 }
 const round = (n: number) => Math.round(n * 100) / 100
 
+export interface PerfBuild {
+  transport: 'mock' | 'http'
+  /** The in-page fixture. Over http the stub owns the fixture, so this is 'seed'. */
+  fixture: 'load' | 'seed'
+}
+
 export interface PerfReport {
   seconds: number
   commits: number
@@ -91,8 +97,14 @@ export function startPerfProbe(): void {
     for (const e of list.getEntries()) if (e.name === 'mock-burst') mockMs.push(e.duration)
   }).observe({ type: 'measure', buffered: false })
 
-  const w = window as unknown as { __nocPerf: { reset(): void; report(): PerfReport } }
+  const w = window as unknown as { __nocPerf: { build: PerfBuild; reset(): void; report(): PerfReport } }
   w.__nocPerf = {
+    // What this bundle was built as, so the driver can refuse a wrong one
+    // up front instead of timing out (a mock bundle never calls the stub).
+    build: {
+      transport: import.meta.env.VITE_NOC_API === 'http' ? 'http' : 'mock',
+      fixture: import.meta.env.VITE_NOC_FIXTURE === 'load' ? 'load' : 'seed',
+    },
     reset() {
       commits.length = 0
       frames.length = 0
