@@ -366,6 +366,28 @@ typed as `'live' | 'degraded' | 'lost' | 'connecting'`. ~~The mock only ever pro
   feed, back to `live` on its own, placeholder kept for the offline camera. How to run it:
   `video/README.md`.
 
+### 7b. Camera wall: stills, a few live (built 4 Dec, Yassine 3 Dec)
+
+No wall of live streams. Every tile shows a still; only the cameras that matter right now play live.
+
+- **`Camera.snapshotUrl?`**: a URL that returns a JPEG of the camera's current frame, fresh on every
+  `GET`. With go2rtc that's `/api/frame.jpeg?src=<sub stream>`, e.g.
+  `http://nvr.local:1984/api/frame.jpeg?src=cam07_sub`. Absent: the tile keeps its placeholder.
+  The client `fetch`es it, so it needs the same CORS allowance for the console's origin as the WebRTC
+  `POST` above (go2rtc's `api.origin`).
+- **Refresh.** Every `WALL_SNAPSHOT_MS` (10 s), per tile, only while the wall is open and the browser
+  tab is visible. Tiles are spread evenly over the 10 s, at most 4 requests at a time, so a 48-camera
+  wall asks for about 5 stills a second, not 48 at once. The old picture stays up until the new one
+  has loaded; a failed fetch keeps it.
+- **Live tiles**, at most `WALL_LIVE_MAX` (8), on the sub stream (`domain/wall.ts#wallLiveCameras`):
+  cameras an open lane is working first (lane A first), then cameras with an alert waiting in the
+  queue (`new` or `held`, P1 first), then cameras with motion. A tile already live keeps its place
+  against a newcomer of the same rank, so the wall doesn't flicker; a higher rank always takes the
+  place. A live tile shows its last still until the video's first frame. Lane videos (§7a) are not
+  counted: the cap is the wall's alone.
+- **Both numbers are constants** in `domain/constants.ts`, to tune once real cameras and real NVR load
+  are known.
+
 Open, for backend:
 
 - **Latency budget.** `docs-v2` cites 140ms in its prototype; phase 1's mock uses 120ms as a placeholder,
@@ -1130,6 +1152,11 @@ export interface Camera {
   /** Same, for the low-bandwidth sub stream (lane cards). Falls back to
    * `streamUrl` when absent. */
   subStreamUrl?: string
+  /** A JPEG of the camera's current frame, fetched fresh on every GET, e.g.
+   * go2rtc's `http://nvr.local:1984/api/frame.jpeg?src=cam07_sub`. The camera
+   * wall shows it on every tile, refreshed every 10 s (API-CONTRACT.md §7b).
+   * Absent: the tile keeps its placeholder. */
+  snapshotUrl?: string
 }
 
 /**

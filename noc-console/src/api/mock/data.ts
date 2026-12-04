@@ -47,6 +47,7 @@ export function seedEstate(now: number, go2rtcUrl?: string): { sites: Site[]; ca
           ? {
               streamUrl: `${base}/api/webrtc?src=cam${id}`,
               subStreamUrl: `${base}/api/webrtc?src=cam${id}_sub`,
+              snapshotUrl: `${base}/api/frame.jpeg?src=cam${id}_sub`,
             }
           : {}),
       })

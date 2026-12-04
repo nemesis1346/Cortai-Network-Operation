@@ -59,6 +59,7 @@ describe('mock seed with a go2rtc URL (video/go2rtc.yaml naming)', async () => {
     const cam07 = cameras.find((c) => c.id === '07')!
     expect(cam07.streamUrl).toBe('http://localhost:1984/api/webrtc?src=cam07')
     expect(cam07.subStreamUrl).toBe('http://localhost:1984/api/webrtc?src=cam07_sub')
+    expect(cam07.snapshotUrl).toBe('http://localhost:1984/api/frame.jpeg?src=cam07_sub')
     // Offline = no signal: nothing to play, placeholder stays.
     expect(cameras.filter((c) => c.status === 'offline').every((c) => !c.streamUrl)).toBe(true)
     expect(cameras.filter((c) => c.status !== 'offline').every((c) => c.streamUrl)).toBe(true)
