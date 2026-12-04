@@ -17,6 +17,9 @@ export interface VideoSlotProps {
   latencyMs?: number
   /** AI detections for the current frame, drawn as boxes. */
   detections?: Detection[]
+  /** A still of the camera (useSnapshot), shown over the placeholder until
+   * the video's first frame covers it. */
+  poster?: string
 }
 
 const NON_LIVE_LABEL: Record<Exclude<VideoSignal, 'live'>, string> = {
@@ -35,7 +38,7 @@ const NON_LIVE_LABEL: Record<Exclude<VideoSignal, 'live'>, string> = {
  * player's own state (connecting / live / degraded / lost, from decoded
  * frames). Without one, `signal` as given, 'live' by default.
  */
-export function VideoSlot({ cameraId, tier, streamUrl, signal = 'live', latencyMs, detections = [] }: VideoSlotProps) {
+export function VideoSlot({ cameraId, tier, streamUrl, signal = 'live', latencyMs, detections = [], poster }: VideoSlotProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const player = useGo2rtcStream(streamUrl, videoRef)
   const shown = player ? worseSignal(signal, player) : signal
@@ -49,6 +52,7 @@ export function VideoSlot({ cameraId, tier, streamUrl, signal = 'live', latencyM
       data-player={player ?? 'none'}
     >
       <div className="video-slot-fallback" aria-hidden="true" />
+      {poster && <img className="video-slot-poster" src={poster} alt="" />}
       {streamUrl && <video ref={videoRef} className="video-slot-media" muted playsInline autoPlay aria-label={`Camera ${cameraId} live`} />}
       {shown !== 'live' && <span className="tag mono video-signal-tag">{NON_LIVE_LABEL[shown]}</span>}
       {shown === 'live' &&

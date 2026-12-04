@@ -38,6 +38,13 @@ npm run dev:http                                                    #     and th
 
 Without the variable, no camera gets a stream URL and everything looks exactly as before.
 
+## Camera wall
+
+With go2rtc running, each wall tile (press `W`) shows a still from `/api/frame.jpeg?src=cam<id>_sub`,
+refreshed every 10 s while the wall is open, and the cameras that matter (open lane, waiting alert,
+motion; at most 8) play their sub stream live instead (`docs/API-CONTRACT.md` §7b). go2rtc's log shows
+the stills being requested a few at a time, not all at once.
+
 ## Player states
 
 `useGo2rtcStream` reads decoded frames from the WebRTC stats every 500 ms

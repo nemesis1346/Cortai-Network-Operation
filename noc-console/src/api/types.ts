@@ -51,6 +51,11 @@ export interface Camera {
   /** Same, for the low-bandwidth sub stream (lane cards). Falls back to
    * `streamUrl` when absent. */
   subStreamUrl?: string
+  /** A JPEG of the camera's current frame, fetched fresh on every GET, e.g.
+   * go2rtc's `http://nvr.local:1984/api/frame.jpeg?src=cam07_sub`. The camera
+   * wall shows it on every tile, refreshed every 10 s (API-CONTRACT.md §7b).
+   * Absent: the tile keeps its placeholder. */
+  snapshotUrl?: string
 }
 
 /**

@@ -57,3 +57,11 @@ export const VIDEO_LOST_MS = 5000
 export const VIDEO_FIRST_FRAME_TIMEOUT_MS = 10_000
 /** Wait after 'lost' before the next connection attempt. */
 export const VIDEO_RETRY_MS = 3000
+
+/* ---------- Camera wall (Yassine, 3 Dec) ----------
+ * No wall of live streams: every tile shows a still, and only the cameras
+ * that matter right now play live (domain/wall.ts#wallLiveCameras). */
+/** How often each wall tile's still is refreshed, while the wall is open and the tab visible. */
+export const WALL_SNAPSHOT_MS = 10_000
+/** At most this many wall tiles play live at once (sub stream). Lane videos don't count. */
+export const WALL_LIVE_MAX = 8
