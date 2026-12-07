@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import type { Detection, VideoSignal } from '../api/types'
 import { worseSignal } from '../domain/video'
 import { useGo2rtcStream } from '../hooks/useGo2rtcStream'
+import { useSnapshot } from '../hooks/useSnapshot'
 
 export interface VideoSlotProps {
   cameraId: string
@@ -17,9 +18,10 @@ export interface VideoSlotProps {
   latencyMs?: number
   /** AI detections for the current frame, drawn as boxes. */
   detections?: Detection[]
-  /** A still of the camera (useSnapshot), shown over the placeholder until
-   * the video's first frame covers it. */
-  poster?: string
+  /** The camera's still (`Camera.snapshotUrl`). Its latest picture shows
+   * over the placeholder at once, fetched now if there's none yet (the wall
+   * may already have one), until the video's first frame covers it. */
+  snapshotUrl?: string
 }
 
 const NON_LIVE_LABEL: Record<Exclude<VideoSignal, 'live'>, string> = {
@@ -38,8 +40,9 @@ const NON_LIVE_LABEL: Record<Exclude<VideoSignal, 'live'>, string> = {
  * player's own state (connecting / live / degraded / lost, from decoded
  * frames). Without one, `signal` as given, 'live' by default.
  */
-export function VideoSlot({ cameraId, tier, streamUrl, signal = 'live', latencyMs, detections = [], poster }: VideoSlotProps) {
+export function VideoSlot({ cameraId, tier, streamUrl, signal = 'live', latencyMs, detections = [], snapshotUrl }: VideoSlotProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const poster = useSnapshot(snapshotUrl)
   const player = useGo2rtcStream(streamUrl, videoRef)
   const shown = player ? worseSignal(signal, player) : signal
 

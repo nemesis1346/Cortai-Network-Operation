@@ -5,16 +5,23 @@ import { classifyPlayer } from '../domain/video'
 
 const POLL_MS = 500
 const FPS_WINDOW_MS = 1000
-/** Most go2rtc answers come back well before this; ICE on localhost/LAN is fast. */
+/** HTTP signalling only: most go2rtc answers come back well before this; ICE on localhost/LAN is fast. */
 const ICE_GATHER_MAX_MS = 2000
 
 /**
  * Plays a go2rtc WebRTC stream into `video` and reports its health.
  *
- * Signalling is go2rtc's plain HTTP exchange: POST the SDP offer to the
- * camera's `streamUrl` (`…/api/webrtc?src=<stream>`), get the SDP answer
- * back. Non-trickle: the offer is sent once ICE gathering is done (or after
- * 2s), so one request is the whole handshake.
+ * Signalling, by the URL's scheme (API-CONTRACT.md §7a):
+ *
+ * - `ws://` / `wss://` (`…/api/ws?src=<stream>`): go2rtc's WebSocket, as its
+ *   own video-rtc.js does. The offer goes out at once, and both sides send
+ *   their ICE candidates as they find them (trickle). go2rtc answers without
+ *   waiting for its own candidates, so a slow STUN lookup on the server no
+ *   longer holds up the picture. The socket stays open while the stream plays.
+ * - `http://` / `https://` (`…/api/webrtc?src=<stream>`): the one-shot
+ *   exchange. POST the offer once ICE gathering is done (2 s at most), get
+ *   the answer back. go2rtc gathers all of its own candidates, STUN
+ *   included, before it answers: 5+ s when STUN doesn't reply.
  *
  * Health comes from the receiver's own stats, not from the connection
  * state: every 500 ms it reads `framesDecoded` and lets `classifyPlayer`
@@ -37,10 +44,16 @@ export function useGo2rtcStream(url: string | undefined, video: RefObject<HTMLVi
     let pc: RTCPeerConnection | null = null
     let poll: ReturnType<typeof setInterval> | null = null
     let retry: ReturnType<typeof setTimeout> | null = null
+    let ws: WebSocket | null = null
 
     const teardown = () => {
       if (poll) clearInterval(poll)
       poll = null
+      if (ws) {
+        ws.onclose = ws.onerror = ws.onmessage = null
+        ws.close()
+        ws = null
+      }
       pc?.close()
       pc = null
       if (video.current) video.current.srcObject = null
@@ -100,6 +113,10 @@ export function useGo2rtcStream(url: string | undefined, video: RefObject<HTMLVi
         else setState(s)
       }, POLL_MS)
 
+      if (/^wss?:/i.test(url)) {
+        ws = signalOverWebSocket(conn, url, () => pc === conn && fail())
+        return
+      }
       try {
         await conn.setLocalDescription(await conn.createOffer())
         await iceGathered(conn)
@@ -126,6 +143,60 @@ export function useGo2rtcStream(url: string | undefined, video: RefObject<HTMLVi
   }, [url, video])
 
   return state
+}
+
+/** A go2rtc WebSocket message (`/api/ws`): `webrtc/offer`, `webrtc/answer`,
+ * `webrtc/candidate` (value '' = no more candidates) or `error`. */
+export interface Go2rtcMessage {
+  type: string
+  value?: string
+}
+
+/**
+ * go2rtc's trickle exchange, as its video-rtc.js does it: offer as soon as
+ * it's made, local candidates as they're found, remote candidates as they
+ * arrive. `onFail` runs on a go2rtc error, or if the socket fails or closes
+ * before the media connection is up. Once it's up, a closed socket is left
+ * to the frame watchdog: if the frames stop, it reconnects.
+ */
+function signalOverWebSocket(pc: RTCPeerConnection, url: string, onFail: () => void): WebSocket {
+  const ws = new WebSocket(url)
+  const send = (m: Go2rtcMessage) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m))
+  const up = () => pc.connectionState === 'connected'
+  pc.onicecandidate = (e) => send({ type: 'webrtc/candidate', value: e.candidate?.candidate ?? '' })
+  ws.onopen = async () => {
+    try {
+      await pc.setLocalDescription(await pc.createOffer())
+      send({ type: 'webrtc/offer', value: pc.localDescription?.sdp ?? '' })
+    } catch {
+      onFail()
+    }
+  }
+  const handle = async (data: unknown) => {
+    let m: Go2rtcMessage
+    try {
+      m = JSON.parse(String(data)) as Go2rtcMessage
+    } catch {
+      return
+    }
+    try {
+      if (m.type === 'webrtc/answer') await pc.setRemoteDescription({ type: 'answer', sdp: m.value ?? '' })
+      else if (m.type === 'webrtc/candidate' && m.value) await pc.addIceCandidate({ candidate: m.value, sdpMid: '0' })
+      else if (m.type === 'error') onFail()
+    } catch {
+      // A candidate that doesn't parse is skipped; ICE uses the others.
+      if (m.type === 'webrtc/answer') onFail()
+    }
+  }
+  // One at a time, in arrival order: a candidate handled while the answer is
+  // still being applied would be refused and lost.
+  let chain = Promise.resolve()
+  ws.onmessage = (ev) => {
+    chain = chain.then(() => handle(ev.data))
+  }
+  ws.onerror = () => !up() && onFail()
+  ws.onclose = () => !up() && onFail()
+  return ws
 }
 
 function iceGathered(pc: RTCPeerConnection): Promise<void> {

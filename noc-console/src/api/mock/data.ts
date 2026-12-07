@@ -22,6 +22,8 @@ const SITE_SEEDS: { id: string; name: string; locality: string; cams: CamSeed[];
  * none: there's nothing to play, so they keep the placeholder. */
 export function seedEstate(now: number, go2rtcUrl?: string): { sites: Site[]; cameras: Camera[] } {
   const base = go2rtcUrl?.replace(/\/+$/, '')
+  // Streams use go2rtc's WebSocket signalling (ws:// from http://, wss:// from https://); stills stay HTTP.
+  const ws = base?.replace(/^http/i, 'ws')
   const sites: Site[] = []
   const cameras: Camera[] = []
   for (const s of SITE_SEEDS) {
@@ -45,8 +47,8 @@ export function seedEstate(now: number, go2rtcUrl?: string): { sites: Site[]; ca
         latencyMs: status === 'fault' ? 480 : status === 'offline' ? undefined : 120,
         ...(base && status !== 'offline'
           ? {
-              streamUrl: `${base}/api/webrtc?src=cam${id}`,
-              subStreamUrl: `${base}/api/webrtc?src=cam${id}_sub`,
+              streamUrl: `${ws}/api/ws?src=cam${id}`,
+              subStreamUrl: `${ws}/api/ws?src=cam${id}_sub`,
               snapshotUrl: `${base}/api/frame.jpeg?src=cam${id}_sub`,
             }
           : {}),

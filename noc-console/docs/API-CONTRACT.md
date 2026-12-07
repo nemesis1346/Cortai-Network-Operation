@@ -348,12 +348,36 @@ typed as `'live' | 'degraded' | 'lost' | 'connecting'`. ~~The mock only ever pro
 ### 7a. Playing a stream (go2rtc, built 25 Nov, Yassine's point 4)
 
 - **`Camera.streamUrl?` / `Camera.subStreamUrl?`**: the go2rtc WebRTC signalling endpoint per tier,
-  e.g. `http://nvr.local:1984/api/webrtc?src=cam07`. The server decides which cameras have one. No URL:
-  `VideoSlot` keeps the placeholder. Lane cards use the sub stream, falling back to the main one.
-- **Signalling** is go2rtc's own HTTP exchange, nothing of ours in between: the browser `POST`s its SDP
-  offer to `streamUrl` (`Content-Type: application/sdp`) and gets the SDP answer back. Non-trickle:
-  one request, sent once ICE gathering finishes (2 s at most). go2rtc must allow the console's origin
-  (`api.origin`), and its WebRTC port must be reachable from the operator's browser.
+  **in its WebSocket form**: `ws://nvr.local:1984/api/ws?src=cam07` (`wss://` behind TLS). The server
+  decides which cameras have one. No URL: `VideoSlot` keeps the placeholder. Lane cards use the sub
+  stream, falling back to the main one.
+- **Signalling** is go2rtc's own, nothing of ours in between; the player picks it by the URL's scheme:
+  - `ws://` / `wss://` (since 7 Dec, Yassine's point 4): go2rtc's WebSocket, as its own `video-rtc.js`
+    does it. The browser sends `{type: 'webrtc/offer', value: sdp}` at once; go2rtc answers with
+    `webrtc/answer`; both sides then send `webrtc/candidate` messages as they find candidates (trickle
+    ICE). The socket stays open while the stream plays.
+  - `http://` / `https://` (25 Nov, still accepted): the browser `POST`s its SDP offer
+    (`Content-Type: application/sdp`) once its own ICE gathering is done (2 s at most) and gets the
+    answer back. **Slow to start:** go2rtc gathers all of its own candidates before it answers,
+    including asking its STUN server for its public address. When that STUN request gets no answer
+    (no internet from the NVR, UDP blocked) every lane waits 5+ s for its first picture.
+  go2rtc must allow the console's origin (`api.origin`), and its WebRTC port must be reachable from the
+  operator's browser.
+- **First picture** (Yassine, 3 Dec): a lane, lane card or camera view shows the camera's latest still
+  (`snapshotUrl`, §7b) over the placeholder at once, fetched on open if the wall hasn't already got
+  one, until the video's first frame covers it.
+- **Measured** (7 Dec, local go2rtc 1.9.15, every stream kept running like a real NVR, 1 s keyframes,
+  `npm run measure:first-frame`, median of 8 fresh lane opens):
+
+  | | first picture | first live frame |
+  |---|---|---|
+  | before: HTTP signalling, go2rtc's default STUN unanswered | 5.56 s | 5.56 s |
+  | before: HTTP signalling, STUN off in go2rtc | 0.91 s | 0.91 s |
+  | **after: WebSocket signalling, default STUN** | **0.51 s** | **0.53 s** |
+  | after, wall opened earlier (still already loaded) | 0.06 s | about 1 s |
+
+  The rest of the first live frame is the wait for the next keyframe (0 to 1 s with 1 s keyframes),
+  plus about 0.2 s of handshake. A longer keyframe interval adds directly to it.
 - **Player states** come from the receiver's decoded-frame count, sampled every 500 ms
   (`domain/video.ts#classifyPlayer`), with `STATES.md` §5's thresholds as constants in
   `domain/constants.ts`: `connecting` until the first frame, `degraded` under 3 fps or after a 900 ms
@@ -1144,10 +1168,12 @@ export interface Camera {
   signal?: VideoSignal
   /** Glass-to-glass latency in ms for the active stream, when known. */
   latencyMs?: number
-  /** go2rtc WebRTC signalling endpoint for the main stream: the client POSTs
-   * an SDP offer and gets the answer back, e.g.
-   * `http://nvr.local:1984/api/webrtc?src=cam07` (API-CONTRACT.md §7).
-   * Absent: no stream to play, VideoSlot shows its placeholder. */
+  /** go2rtc WebRTC signalling endpoint for the main stream. Preferred: its
+   * WebSocket, `ws://nvr.local:1984/api/ws?src=cam07` (or `wss://`), with
+   * trickle ICE. Still accepted: the one-shot HTTP form
+   * `http://nvr.local:1984/api/webrtc?src=cam07`, slower to start
+   * (API-CONTRACT.md §7a). Absent: no stream to play, VideoSlot shows its
+   * placeholder. */
   streamUrl?: string
   /** Same, for the low-bandwidth sub stream (lane cards). Falls back to
    * `streamUrl` when absent. */

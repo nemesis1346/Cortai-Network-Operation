@@ -39,6 +39,7 @@ function LaneCard({ inc, alert, camera }: { inc: Incident; alert: Alert; camera:
           tier="sub"
           streamUrl={streamUrlFor(camera, 'sub')}
           signal={connection.status === 'offline' ? 'lost' : camera?.signal}
+          snapshotUrl={camera?.snapshotUrl}
         />
       </div>
       <div className="lc-body">
