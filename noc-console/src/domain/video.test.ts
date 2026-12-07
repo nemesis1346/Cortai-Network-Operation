@@ -57,12 +57,14 @@ describe('mock seed with a go2rtc URL (video/go2rtc.yaml naming)', async () => {
   it('streams every camera with a signal, and none without a go2rtc', () => {
     const { cameras } = seedEstate(Date.now(), 'http://localhost:1984/')
     const cam07 = cameras.find((c) => c.id === '07')!
-    expect(cam07.streamUrl).toBe('http://localhost:1984/api/webrtc?src=cam07')
-    expect(cam07.subStreamUrl).toBe('http://localhost:1984/api/webrtc?src=cam07_sub')
+    expect(cam07.streamUrl).toBe('ws://localhost:1984/api/ws?src=cam07')
+    expect(cam07.subStreamUrl).toBe('ws://localhost:1984/api/ws?src=cam07_sub')
     expect(cam07.snapshotUrl).toBe('http://localhost:1984/api/frame.jpeg?src=cam07_sub')
     // Offline = no signal: nothing to play, placeholder stays.
     expect(cameras.filter((c) => c.status === 'offline').every((c) => !c.streamUrl)).toBe(true)
     expect(cameras.filter((c) => c.status !== 'offline').every((c) => c.streamUrl)).toBe(true)
     expect(seedEstate(Date.now()).cameras.some((c) => c.streamUrl)).toBe(false)
+    // https go2rtc: secure WebSocket.
+    expect(seedEstate(Date.now(), 'https://nvr.example:1984').cameras[0]!.streamUrl).toMatch(/^wss:\/\/nvr\.example:1984\/api\/ws\?src=/)
   })
 })
