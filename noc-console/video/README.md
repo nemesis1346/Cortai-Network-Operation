@@ -11,11 +11,11 @@ You need two binaries, neither of which goes in the repo:
 
 ## 1. A test clip
 
-Any H.264 `.mp4` works. Or make one from ffmpeg's built-in test pattern (20 s, 720p, keyframe every 2 s):
+Any H.264 `.mp4` works. Or make one from ffmpeg's built-in test pattern (20 s, 720p, a keyframe every second, like the sub streams):
 
 ```bash
 ffmpeg -f lavfi -i "testsrc2=size=1280x720:rate=25" -t 20 \
-  -c:v libx264 -pix_fmt yuv420p -profile:v baseline -g 50 -an /tmp/cam.mp4
+  -c:v libx264 -pix_fmt yuv420p -profile:v baseline -g 25 -keyint_min 25 -sc_threshold 0 -an /tmp/cam.mp4
 ```
 
 ## 2. go2rtc
@@ -37,6 +37,29 @@ npm run dev:http                                                    #     and th
 ```
 
 Without the variable, no camera gets a stream URL and everything looks exactly as before.
+
+The mock gives each camera `ws://localhost:1984/api/ws?src=cam<id>` (go2rtc's WebSocket signalling)
+and `http://localhost:1984/api/frame.jpeg?src=cam<id>_sub` (its still).
+
+## Measuring the first frame
+
+```bash
+VITE_GO2RTC_URL=http://localhost:1984 npm run measure:first-frame                 # 8 fresh lane opens
+VITE_GO2RTC_URL=http://localhost:1984 npm run measure:first-frame -- --wall-first  # still already loaded
+```
+
+Prints, per run and as a median, the time from opening a lane to its first picture (still or video)
+and to its first live frame. To match real cameras, keep every stream running (a real NVR pulls them all
+the time); otherwise go2rtc starts the file at a keyframe and the keyframe wait never shows. One reader
+per stream does it:
+
+```bash
+for s in cam07 cam07_sub cam05 cam05_sub; do   # … every stream in go2rtc.yaml
+  ffmpeg -loglevel quiet -rtsp_transport tcp -i rtsp://127.0.0.1:8554/$s -c copy -f null - &
+done
+```
+
+Results of 7 Dec: `docs/API-CONTRACT.md` §7a.
 
 ## Camera wall
 
