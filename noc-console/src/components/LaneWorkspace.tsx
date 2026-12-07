@@ -116,6 +116,7 @@ export function LaneWorkspace({ inc, alert, server }: { inc: Incident; alert: Al
               signal={connection.status === 'offline' ? 'lost' : camera?.signal}
               latencyMs={camera?.latencyMs}
               detections={alert.detections}
+              snapshotUrl={camera?.snapshotUrl}
             />
             <div className="osd tl">
               <span className="tag rec">● REC</span>

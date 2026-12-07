@@ -28,8 +28,8 @@ function CameraTile({ camera, server, live, offsetMs }: { camera: Camera; server
   const store = useStore()
   const inc = server.incidents.find((i) => i.cameraId === camera.id)
   const siteName = server.sites.find((s) => s.id === camera.siteId)?.name ?? camera.siteId
-  // A live tile stops refreshing its still (the video is on top) but keeps
-  // the last one as the poster until the first frame.
+  // A live tile stops refreshing its still (the video is on top); VideoSlot
+  // shows the last one until the first frame.
   const still = useSnapshot(camera.snapshotUrl, live ? undefined : WALL_SNAPSHOT_MS, offsetMs)
 
   const open = () => {
@@ -46,7 +46,7 @@ function CameraTile({ camera, server, live, offsetMs }: { camera: Camera; server
           tier="sub"
           streamUrl={streamUrlFor(camera, 'sub')}
           signal={camera.signal}
-          poster={still}
+          snapshotUrl={camera.snapshotUrl}
         />
       ) : (
         <>

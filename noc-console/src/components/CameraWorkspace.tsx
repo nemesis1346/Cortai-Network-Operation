@@ -69,6 +69,7 @@ export function CameraWorkspace({ camera, server }: { camera: Camera; server: Sn
             streamUrl={streamUrlFor(camera, 'full')}
             signal={offline ? 'lost' : camera.signal}
             latencyMs={camera.latencyMs}
+            snapshotUrl={camera.snapshotUrl}
           />
           <div className="osd tl">
             <span className="tag mono">CAM {camera.id}</span>
