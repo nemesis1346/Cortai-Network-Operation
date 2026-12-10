@@ -17,13 +17,15 @@ const SITE_SEEDS: { id: string; name: string; locality: string; cams: CamSeed[];
   { id: 's5', name: '1496 Winhara Rd', locality: 'Gravenhurst', cams: [['31', 'Compound gate', 'live']] },
 ]
 
-/** `go2rtcUrl` gives every camera that has a signal a go2rtc stream, named
- * `cam<id>` and `cam<id>_sub` as in video/go2rtc.yaml. Offline cameras get
- * none: there's nothing to play, so they keep the placeholder. */
-export function seedEstate(now: number, go2rtcUrl?: string): { sites: Site[]; cameras: Camera[] } {
-  const base = go2rtcUrl?.replace(/\/+$/, '')
-  // Streams use go2rtc's WebSocket signalling (ws:// from http://, wss:// from https://); stills stay HTTP.
-  const ws = base?.replace(/^http/i, 'ws')
+/** `videoBase` gives every camera that has a signal a go2rtc stream, named
+ * `cam<id>` and `cam<id>_sub` as in video/go2rtc.yaml, in the production
+ * shape: `<videoBase>/ws?src=…` and `<videoBase>/frame.jpeg?src=…`, with
+ * `videoBase` normally the same-origin `/api/video` that the NOC (or, in
+ * development, Vite's proxy) forwards to go2rtc's `/api` (API-CONTRACT.md
+ * §7a). Offline cameras get none: there's nothing to play, so they keep the
+ * placeholder. */
+export function seedEstate(now: number, videoBase?: string): { sites: Site[]; cameras: Camera[] } {
+  const base = videoBase?.replace(/\/+$/, '')
   const sites: Site[] = []
   const cameras: Camera[] = []
   for (const s of SITE_SEEDS) {
@@ -47,9 +49,9 @@ export function seedEstate(now: number, go2rtcUrl?: string): { sites: Site[]; ca
         latencyMs: status === 'fault' ? 480 : status === 'offline' ? undefined : 120,
         ...(base && status !== 'offline'
           ? {
-              streamUrl: `${ws}/api/ws?src=cam${id}`,
-              subStreamUrl: `${ws}/api/ws?src=cam${id}_sub`,
-              snapshotUrl: `${base}/api/frame.jpeg?src=cam${id}_sub`,
+              streamUrl: `${base}/ws?src=cam${id}`,
+              subStreamUrl: `${base}/ws?src=cam${id}_sub`,
+              snapshotUrl: `${base}/frame.jpeg?src=cam${id}_sub`,
             }
           : {}),
       })

@@ -1,7 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react'
 import type { VideoSignal } from '../api/types'
 import { VIDEO_RETRY_MS } from '../domain/constants'
-import { classifyPlayer } from '../domain/video'
+import { classifyPlayer, signallingFor } from '../domain/video'
 
 const POLL_MS = 500
 const FPS_WINDOW_MS = 1000
@@ -11,9 +11,10 @@ const ICE_GATHER_MAX_MS = 2000
 /**
  * Plays a go2rtc WebRTC stream into `video` and reports its health.
  *
- * Signalling, by the URL's scheme (API-CONTRACT.md §7a):
+ * Signalling, by the URL (domain/video.ts#signallingFor, API-CONTRACT.md §7a):
  *
- * - `ws://` / `wss://` (`…/api/ws?src=<stream>`): go2rtc's WebSocket, as its
+ * - `ws://` / `wss://`, or a path ending in `/ws` (in production
+ *   `/api/video/ws?src=<stream>`, same origin): go2rtc's WebSocket, as its
  *   own video-rtc.js does. The offer goes out at once, and both sides send
  *   their ICE candidates as they find them (trickle). go2rtc answers without
  *   waiting for its own candidates, so a slow STUN lookup on the server no
@@ -113,14 +114,15 @@ export function useGo2rtcStream(url: string | undefined, video: RefObject<HTMLVi
         else setState(s)
       }, POLL_MS)
 
-      if (/^wss?:/i.test(url)) {
-        ws = signalOverWebSocket(conn, url, () => pc === conn && fail())
+      const sig = signallingFor(url, window.location.href)
+      if (sig.kind === 'ws') {
+        ws = signalOverWebSocket(conn, sig.url, () => pc === conn && fail())
         return
       }
       try {
         await conn.setLocalDescription(await conn.createOffer())
         await iceGathered(conn)
-        const res = await fetch(url, {
+        const res = await fetch(sig.url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/sdp' },
           body: conn.localDescription?.sdp ?? '',

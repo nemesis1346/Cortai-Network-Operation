@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Camera } from '../api/types'
-import { classifyPlayer, streamUrlFor, worseSignal } from './video'
+import { classifyPlayer, signallingFor, streamUrlFor, worseSignal } from './video'
 
 const t0 = 1_000_000
 const at = (ms: number, lastFrameAt: number | null, fps: number | null = 25) =>
@@ -52,19 +52,33 @@ describe('streamUrlFor', () => {
   })
 })
 
-describe('mock seed with a go2rtc URL (video/go2rtc.yaml naming)', async () => {
+describe('signallingFor (API-CONTRACT.md §7a)', () => {
+  const page = 'https://noc.example/'
+  it('production: a same-origin /api/video/ws path is the WebSocket, on wss for an https page', () => {
+    expect(signallingFor('/api/video/ws?src=cam07', page)).toEqual({ kind: 'ws', url: 'wss://noc.example/api/video/ws?src=cam07' })
+    expect(signallingFor('/api/video/ws?src=cam07', 'http://localhost:5173/')).toEqual({ kind: 'ws', url: 'ws://localhost:5173/api/video/ws?src=cam07' })
+    expect(signallingFor('https://noc.example/api/video/ws?src=cam07', page).url).toBe('wss://noc.example/api/video/ws?src=cam07')
+  })
+  it('ws:// and wss:// URLs are used as given', () => {
+    expect(signallingFor('ws://nvr.local:1984/api/ws?src=cam07', page)).toEqual({ kind: 'ws', url: 'ws://nvr.local:1984/api/ws?src=cam07' })
+  })
+  it('the one-shot /webrtc endpoint stays HTTP, relative or not', () => {
+    expect(signallingFor('/api/video/webrtc?src=cam07', page)).toEqual({ kind: 'http', url: 'https://noc.example/api/video/webrtc?src=cam07' })
+    expect(signallingFor('http://nvr.local:1984/api/webrtc?src=cam07', page).kind).toBe('http')
+  })
+})
+
+describe('mock seed with go2rtc (video/go2rtc.yaml naming)', async () => {
   const { seedEstate } = await import('../api/mock/data')
-  it('streams every camera with a signal, and none without a go2rtc', () => {
-    const { cameras } = seedEstate(Date.now(), 'http://localhost:1984/')
+  it('streams every camera with a signal under the same-origin /api/video, and none without', () => {
+    const { cameras } = seedEstate(Date.now(), '/api/video')
     const cam07 = cameras.find((c) => c.id === '07')!
-    expect(cam07.streamUrl).toBe('ws://localhost:1984/api/ws?src=cam07')
-    expect(cam07.subStreamUrl).toBe('ws://localhost:1984/api/ws?src=cam07_sub')
-    expect(cam07.snapshotUrl).toBe('http://localhost:1984/api/frame.jpeg?src=cam07_sub')
+    expect(cam07.streamUrl).toBe('/api/video/ws?src=cam07')
+    expect(cam07.subStreamUrl).toBe('/api/video/ws?src=cam07_sub')
+    expect(cam07.snapshotUrl).toBe('/api/video/frame.jpeg?src=cam07_sub')
     // Offline = no signal: nothing to play, placeholder stays.
     expect(cameras.filter((c) => c.status === 'offline').every((c) => !c.streamUrl)).toBe(true)
     expect(cameras.filter((c) => c.status !== 'offline').every((c) => c.streamUrl)).toBe(true)
     expect(seedEstate(Date.now()).cameras.some((c) => c.streamUrl)).toBe(false)
-    // https go2rtc: secure WebSocket.
-    expect(seedEstate(Date.now(), 'https://nvr.example:1984').cameras[0]!.streamUrl).toMatch(/^wss:\/\/nvr\.example:1984\/api\/ws\?src=/)
   })
 })

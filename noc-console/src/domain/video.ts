@@ -39,6 +39,28 @@ export function worseSignal(a: VideoSignal, b: VideoSignal): VideoSignal {
   return RANK[a] >= RANK[b] ? a : b
 }
 
+/**
+ * How to signal a stream URL (API-CONTRACT.md §7a). In production it's a
+ * same-origin path under the NOC's own HTTPS, e.g. `/api/video/ws?src=cam07`
+ * (Yassine, 8 Dec: go2rtc's own port isn't reachable, and the NOC checks the
+ * session cookie), so the scheme alone can't decide:
+ *
+ * - `ws://` / `wss://`, or a path ending in `/ws`: go2rtc's WebSocket. An
+ *   http(s) or relative URL is turned into ws(s) on the same host.
+ * - anything else (`…/api/webrtc?src=`): the one-shot HTTP POST.
+ *
+ * `base` resolves relative URLs: the page's own address in the browser.
+ */
+export function signallingFor(url: string, base: string): { kind: 'ws' | 'http'; url: string } {
+  const u = new URL(url, base)
+  if (u.protocol === 'ws:' || u.protocol === 'wss:') return { kind: 'ws', url: u.href }
+  if (/\/ws$/.test(u.pathname)) {
+    u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'
+    return { kind: 'ws', url: u.href }
+  }
+  return { kind: 'http', url: u.href }
+}
+
 /** Which URL a slot plays: the sub stream for small tiles if there is one. */
 export function streamUrlFor(camera: Camera | undefined, tier: 'full' | 'sub'): string | undefined {
   if (!camera) return undefined

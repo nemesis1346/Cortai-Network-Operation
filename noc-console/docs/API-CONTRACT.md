@@ -347,12 +347,20 @@ typed as `'live' | 'degraded' | 'lost' | 'connecting'`. ~~The mock only ever pro
 
 ### 7a. Playing a stream (go2rtc, built 25 Nov, Yassine's point 4)
 
+- **All video goes through the NOC's own HTTPS, under `/api/video`** (Yassine, 8 Dec). The browser
+  never talks to go2rtc's API port (1984) directly: go2rtc's API has no login. The NOC checks the
+  session cookie (§2e) on every `/api/video` request and WebSocket upgrade (no session: `401`, as on
+  the rest of `/api`), checks that the `src` is a stream of a camera the desk may see, and forwards
+  `/api/video/<rest>` to go2rtc's `/api/<rest>`. Same origin, so no CORS and the cookie (`Path=/api`)
+  goes along on its own. The console assumes no other host or port for signalling and stills.
 - **`Camera.streamUrl?` / `Camera.subStreamUrl?`**: the go2rtc WebRTC signalling endpoint per tier,
-  **in its WebSocket form**: `ws://nvr.local:1984/api/ws?src=cam07` (`wss://` behind TLS). The server
-  decides which cameras have one. No URL: `VideoSlot` keeps the placeholder. Lane cards use the sub
-  stream, falling back to the main one.
-- **Signalling** is go2rtc's own, nothing of ours in between; the player picks it by the URL's scheme:
-  - `ws://` / `wss://` (since 7 Dec, Yassine's point 4): go2rtc's WebSocket, as its own `video-rtc.js`
+  **in its WebSocket form**, as a same-origin path: `/api/video/ws?src=cam07` (or the full
+  `wss://<noc>/api/video/ws?src=cam07`). The server decides which cameras have one. No URL: `VideoSlot`
+  keeps the placeholder. Lane cards use the sub stream, falling back to the main one.
+- **Signalling** is go2rtc's own; the NOC only forwards it. The player picks it from the URL
+  (`domain/video.ts#signallingFor`):
+  - `ws://` / `wss://`, or a path ending in `/ws` (since 7 Dec, Yassine's point 4): go2rtc's WebSocket,
+    on `wss://` when the console is on HTTPS. As go2rtc's own `video-rtc.js`
     does it. The browser sends `{type: 'webrtc/offer', value: sdp}` at once; go2rtc answers with
     `webrtc/answer`; both sides then send `webrtc/candidate` messages as they find candidates (trickle
     ICE). The socket stays open while the stream plays.
@@ -361,8 +369,12 @@ typed as `'live' | 'degraded' | 'lost' | 'connecting'`. ~~The mock only ever pro
     answer back. **Slow to start:** go2rtc gathers all of its own candidates before it answers,
     including asking its STUN server for its public address. When that STUN request gets no answer
     (no internet from the NVR, UDP blocked) every lane waits 5+ s for its first picture.
-  go2rtc must allow the console's origin (`api.origin`), and its WebRTC port must be reachable from the
-  operator's browser.
+- **The video itself does not go through `/api/video`.** Only the signalling does. The media is WebRTC
+  between the browser and go2rtc's WebRTC port (8555, UDP and TCP), at the addresses go2rtc offers as
+  candidates (`webrtc.candidates` in its config). So either the operators' browsers can reach go2rtc
+  on that port, or a TURN relay is needed. Reaching it is safe in itself: the media is encrypted, and
+  its keys are exchanged only over the authenticated signalling. **Open, for Yassine (8 Dec):** which
+  of the two fits the NOC's network.
 - **First picture** (Yassine, 3 Dec): a lane, lane card or camera view shows the camera's latest still
   (`snapshotUrl`, §7b) over the placeholder at once, fetched on open if the wall hasn't already got
   one, until the video's first frame covers it.
@@ -395,10 +407,9 @@ typed as `'live' | 'degraded' | 'lost' | 'connecting'`. ~~The mock only ever pro
 No wall of live streams. Every tile shows a still; only the cameras that matter right now play live.
 
 - **`Camera.snapshotUrl?`**: a URL that returns a JPEG of the camera's current frame, fresh on every
-  `GET`. With go2rtc that's `/api/frame.jpeg?src=<sub stream>`, e.g.
-  `http://nvr.local:1984/api/frame.jpeg?src=cam07_sub`. Absent: the tile keeps its placeholder.
-  The client `fetch`es it, so it needs the same CORS allowance for the console's origin as the WebRTC
-  `POST` above (go2rtc's `api.origin`).
+  `GET`. It's go2rtc's `/api/frame.jpeg?src=<sub stream>` through the NOC (§7a), as a same-origin
+  path: `/api/video/frame.jpeg?src=cam07_sub`. Absent: the tile keeps its placeholder. The client
+  `fetch`es it same-origin, so the session cookie goes along and no CORS is involved.
 - **Refresh.** Every `WALL_SNAPSHOT_MS` (10 s), per tile, only while the wall is open and the browser
   tab is visible. Tiles are spread evenly over the 10 s, at most 4 requests at a time, so a 48-camera
   wall asks for about 5 stills a second, not 48 at once. The old picture stays up until the new one
@@ -1168,18 +1179,18 @@ export interface Camera {
   signal?: VideoSignal
   /** Glass-to-glass latency in ms for the active stream, when known. */
   latencyMs?: number
-  /** go2rtc WebRTC signalling endpoint for the main stream. Preferred: its
-   * WebSocket, `ws://nvr.local:1984/api/ws?src=cam07` (or `wss://`), with
-   * trickle ICE. Still accepted: the one-shot HTTP form
-   * `http://nvr.local:1984/api/webrtc?src=cam07`, slower to start
-   * (API-CONTRACT.md §7a). Absent: no stream to play, VideoSlot shows its
-   * placeholder. */
+  /** go2rtc WebRTC signalling endpoint for the main stream, through the
+   * NOC's own HTTPS (session-checked, forwarded to go2rtc): its WebSocket,
+   * as a same-origin path, `/api/video/ws?src=cam07`, with trickle ICE.
+   * Still accepted: the one-shot HTTP form `/api/video/webrtc?src=cam07`,
+   * slower to start (API-CONTRACT.md §7a). Absent: no stream to play,
+   * VideoSlot shows its placeholder. */
   streamUrl?: string
   /** Same, for the low-bandwidth sub stream (lane cards). Falls back to
    * `streamUrl` when absent. */
   subStreamUrl?: string
-  /** A JPEG of the camera's current frame, fetched fresh on every GET, e.g.
-   * go2rtc's `http://nvr.local:1984/api/frame.jpeg?src=cam07_sub`. The camera
+  /** A JPEG of the camera's current frame, fetched fresh on every GET:
+   * go2rtc's still through the NOC, `/api/video/frame.jpeg?src=cam07_sub`. The camera
    * wall shows it on every tile, refreshed every 10 s (API-CONTRACT.md §7b).
    * Absent: the tile keeps its placeholder. */
   snapshotUrl?: string
