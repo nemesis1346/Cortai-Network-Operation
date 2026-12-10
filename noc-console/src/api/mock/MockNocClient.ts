@@ -64,10 +64,10 @@ const MOCK_OPERATOR: AuthOperator = { id: 'op1', name: 'M. Okafor', desks: [1, 2
  */
 export interface MockOptions {
   now?: number
-  /** Base URL of a go2rtc to point every camera's stream at, e.g.
-   * 'http://localhost:1984' (video/README.md). Unset: no camera has a stream
-   * and every VideoSlot keeps its placeholder, as before point 4. */
-  go2rtcUrl?: string
+  /** Where camera video URLs start, normally '/api/video' (forwarded to
+   * go2rtc, video/README.md). Unset: no camera has a stream and every
+   * VideoSlot keeps its placeholder, as before point 4. */
+  videoBase?: string
   /** Scale check (point 5): 48 cameras, 200 alerts and a burst of events
    * every tick instead of the normal seed. See loadFixture.ts. */
   fixture?: LoadFixtureOptions
@@ -94,9 +94,9 @@ export class MockNocClient implements NocClient {
   private pendingOperator: AuthOperator | null = null
   private session: { operator: AuthOperator; desk: number } | null = null
 
-  constructor({ now = Date.now(), go2rtcUrl, fixture }: MockOptions = {}) {
+  constructor({ now = Date.now(), videoBase, fixture }: MockOptions = {}) {
     const load = fixture ? seedLoad(now, fixture.seed) : null
-    const { sites, cameras } = load ?? seedEstate(now, go2rtcUrl)
+    const { sites, cameras } = load ?? seedEstate(now, videoBase)
     const iso = new Date(now).toISOString()
     if (fixture) {
       this.fixture = fixture

@@ -33,13 +33,20 @@ the 3 fps "degraded" threshold. go2rtc's own UI is at <http://localhost:1984>.
 ```bash
 VITE_GO2RTC_URL=http://localhost:1984 npm run dev                   # in-browser mock
 NOC_GO2RTC_URL=http://localhost:1984 npm run stub                   # or: over http, stub side
-npm run dev:http                                                    #     and the app
+VITE_GO2RTC_URL=http://localhost:1984 npm run dev:http                #     and the app
 ```
 
 Without the variable, no camera gets a stream URL and everything looks exactly as before.
 
-The mock gives each camera `ws://localhost:1984/api/ws?src=cam<id>` (go2rtc's WebSocket signalling)
-and `http://localhost:1984/api/frame.jpeg?src=cam<id>_sub` (its still).
+Cameras get the same URLs as from the real NOC: `/api/video/ws?src=cam<id>` (go2rtc's WebSocket
+signalling) and `/api/video/frame.jpeg?src=cam<id>_sub` (its still), same origin. The dev server
+forwards `/api/video/*` to go2rtc's `/api/*` (`vite.config.ts`), as the NOC does in production after
+checking the session (`docs/API-CONTRACT.md` §7a). With the stub (`dev:http`), start the app with
+`VITE_GO2RTC_URL` too, so the dev server knows where go2rtc is:
+`VITE_GO2RTC_URL=http://localhost:1984 npm run dev:http`.
+
+Only the signalling and stills go through `/api/video`. The video itself flows from go2rtc's WebRTC
+port (8555) straight to the browser, so that port must be reachable (here: `127.0.0.1`).
 
 ## Measuring the first frame
 

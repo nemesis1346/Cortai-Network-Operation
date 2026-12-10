@@ -95,7 +95,9 @@ export interface Stub {
 }
 
 export async function startStub({ port = 8787, tick = true, log = false }: StubOptions = {}): Promise<Stub> {
-  // NOC_GO2RTC_URL: same as the browser mock's VITE_GO2RTC_URL (video/README.md).
+  // NOC_GO2RTC_URL set: cameras get /api/video URLs, as from the real NOC. The
+  // dev server forwards those to go2rtc when it's started with VITE_GO2RTC_URL
+  // (vite.config.ts, video/README.md).
   // NOC_FIXTURE=load (+ NOC_BURST, NOC_SEED): the scale-check fixture over
   // the wire, with 3 lanes opened before the first client connects
   // (docs/PERFORMANCE.md).
@@ -103,7 +105,7 @@ export async function startStub({ port = 8787, tick = true, log = false }: StubO
     process.env.NOC_FIXTURE === 'load'
       ? { seed: Number(process.env.NOC_SEED ?? 1), burstSize: Number(process.env.NOC_BURST ?? 50) }
       : undefined
-  const mock = new MockNocClient({ go2rtcUrl: process.env.NOC_GO2RTC_URL, fixture })
+  const mock = new MockNocClient({ videoBase: process.env.NOC_GO2RTC_URL ? '/api/video' : undefined, fixture })
   if (fixture) {
     const waiting = (await mock.getSnapshot()).alerts.filter((a) => a.state === 'new').slice(0, 3)
     for (const a of waiting) await mock.openIncident(a.id)

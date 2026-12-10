@@ -43,18 +43,18 @@ export interface Camera {
   signal?: VideoSignal
   /** Glass-to-glass latency in ms for the active stream, when known. */
   latencyMs?: number
-  /** go2rtc WebRTC signalling endpoint for the main stream. Preferred: its
-   * WebSocket, `ws://nvr.local:1984/api/ws?src=cam07` (or `wss://`), with
-   * trickle ICE. Still accepted: the one-shot HTTP form
-   * `http://nvr.local:1984/api/webrtc?src=cam07`, slower to start
-   * (API-CONTRACT.md §7a). Absent: no stream to play, VideoSlot shows its
-   * placeholder. */
+  /** go2rtc WebRTC signalling endpoint for the main stream, through the
+   * NOC's own HTTPS (session-checked, forwarded to go2rtc): its WebSocket,
+   * as a same-origin path, `/api/video/ws?src=cam07`, with trickle ICE.
+   * Still accepted: the one-shot HTTP form `/api/video/webrtc?src=cam07`,
+   * slower to start (API-CONTRACT.md §7a). Absent: no stream to play,
+   * VideoSlot shows its placeholder. */
   streamUrl?: string
   /** Same, for the low-bandwidth sub stream (lane cards). Falls back to
    * `streamUrl` when absent. */
   subStreamUrl?: string
-  /** A JPEG of the camera's current frame, fetched fresh on every GET, e.g.
-   * go2rtc's `http://nvr.local:1984/api/frame.jpeg?src=cam07_sub`. The camera
+  /** A JPEG of the camera's current frame, fetched fresh on every GET:
+   * go2rtc's still through the NOC, `/api/video/frame.jpeg?src=cam07_sub`. The camera
    * wall shows it on every tile, refreshed every 10 s (API-CONTRACT.md §7b).
    * Absent: the tile keeps its placeholder. */
   snapshotUrl?: string

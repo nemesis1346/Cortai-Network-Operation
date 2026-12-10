@@ -38,7 +38,9 @@ if (import.meta.env.VITE_NOC_API === 'http') {
     mock.start()
   })
 } else {
-  const mock = new MockNocClient({ go2rtcUrl: import.meta.env.VITE_GO2RTC_URL })
+  // With a go2rtc, cameras get same-origin /api/video URLs, as from the real
+  // NOC; the dev server forwards them to go2rtc (vite.config.ts).
+  const mock = new MockNocClient({ videoBase: import.meta.env.VITE_GO2RTC_URL ? '/api/video' : undefined })
   store = new NocStore(mock, { coalesceEvents: true })
   void store.connect().then(() => mock.start())
 }
