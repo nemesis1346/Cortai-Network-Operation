@@ -1,0 +1,17 @@
+# go2rtc in the NOC stack (deploy/compose.yaml). Reached by the server only,
+# at http://go2rtc:1984; browsers get its signalling and stills through the
+# NOC's /api/video (API-CONTRACT.md §7a), and its media on 8555.
+api:
+  listen: ":1984"
+webrtc:
+  listen: ":8555"
+  # The address operators' browsers reach the media on: the VM's address on
+  # the desks' network (NOC_MEDIA_HOST in deploy/.env).
+  candidates: [ "${NOC_MEDIA_HOST:127.0.0.1}:8555" ]
+rtsp:
+  listen: ""             # nobody pulls RTSP from the NOC
+streams:
+  # One main and one sub stream per camera, named as the config file's
+  # `stream` / `subStream`. Vaughan's come with its camera list, e.g.:
+  # cam07: rtsp://user:pass@10.20.0.17:554/Streaming/Channels/101
+  # cam07_sub: rtsp://user:pass@10.20.0.17:554/Streaming/Channels/102
