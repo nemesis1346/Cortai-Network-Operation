@@ -1,0 +1,26 @@
+{
+  "operators": [
+    { "id": "op-1", "name": "Example Operator", "email": "operator@example.com", "desks": [1, 2] }
+  ],
+  "sites": [
+    {
+      "id": "vaughan",
+      "name": "Example address",
+      "locality": "Vaughan",
+      "timeZone": "America/Toronto",
+      "apiKeySha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "cameras": [
+        {
+          "id": "07",
+          "name": "Gate / driveway",
+          "stream": "cam07",
+          "subStream": "cam07_sub",
+          "zones": [
+            { "id": "Z4", "name": "Gate", "insidePropertyLine": true },
+            { "id": "Z5", "name": "Sidewalk", "insidePropertyLine": false }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -3,3 +3,7 @@ dist
 *.tsbuildinfo
 dist-perf
 dist-perf-http
+# Secrets and the real config stay out of git (deploy/README.md)
+.env
+deploy/.env
+deploy/noc.config.json

@@ -1,0 +1,98 @@
+/**
+ * Kysely's view of the tables in migrations/*.sql. Written by hand, next to
+ * the SQL: when a migration changes a table, change its interface here.
+ * Tables the server doesn't query yet get theirs with the step that uses them.
+ */
+import type { ColumnType, Generated, Insertable, Selectable } from 'kysely'
+
+/** Read as Date, written as Date or ISO string; the database fills it in when left out. */
+type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>
+/** jsonb: pg parses it on read; written as a JSON string. */
+type Json<T> = ColumnType<T, string, string>
+/** jsonb with a column default. */
+type JsonWithDefault<T> = ColumnType<T, string | undefined, string>
+
+export interface OperatorsTable {
+  id: string
+  name: string
+  email: string
+  active: Generated<boolean>
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+export interface OperatorDesksTable {
+  operator_id: string
+  desk: number
+}
+
+export interface SitesTable {
+  id: string
+  name: string
+  locality: string
+  time_zone: string | null
+  ladder_stages: Json<unknown[] | null> | null
+  api_key_hash: string | null
+  active: Generated<boolean>
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+export interface CamerasTable {
+  site_id: string
+  id: string
+  name: string
+  stream: string | null
+  sub_stream: string | null
+  masked: Generated<boolean>
+  active: Generated<boolean>
+  created_at: Timestamp
+  updated_at: Timestamp
+}
+
+export interface ZonesTable {
+  site_id: string
+  camera_id: string
+  id: string
+  name: string
+  inside_property_line: Generated<boolean>
+  active: Generated<boolean>
+}
+
+export interface AuditLogTable {
+  id: Generated<string> // bigserial: pg returns int8 as string
+  at: Timestamp
+  actor_kind: 'operator' | 'device' | 'system'
+  actor_id: string | null
+  desk: number | null
+  action: string
+  target: string | null
+  detail: JsonWithDefault<Record<string, unknown>>
+}
+
+export interface SettingsTable {
+  key: string
+  value: Json<unknown>
+  updated_at: Timestamp
+}
+
+export interface Database {
+  operators: OperatorsTable
+  operator_desks: OperatorDesksTable
+  sites: SitesTable
+  cameras: CamerasTable
+  zones: ZonesTable
+  audit_log: AuditLogTable
+  settings: SettingsTable
+}
+
+export type AuditEntry = Insertable<AuditLogTable>
+export type AuditRow = Selectable<AuditLogTable>
+
+/** settings.retention (Yassine, 10 Dec: purge off until Ravi decides). */
+export interface RetentionSetting {
+  purge: boolean
+  recordsDays: number | null
+  auditDays: number | null
+  deviceEventsDays: number | null
+}

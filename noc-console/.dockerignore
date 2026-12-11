@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-perf
+dist-perf-http
+*.tsbuildinfo
+.env
+deploy/.env
+deploy/noc.config.json
+docs
+video
