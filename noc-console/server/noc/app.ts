@@ -53,7 +53,8 @@ export async function buildApp({ db, logger = false }: AppOptions): Promise<Fast
 
   // For Docker's healthcheck and whoever watches the VM. Not part of the
   // console's contract, so its body isn't a Result: 200 or 503 is the answer.
-  app.get('/api/health', async (_req, reply): Promise<Health> => {
+  // Logged at warn only: the healthcheck calls it every 10 s.
+  app.get('/api/health', { logLevel: 'warn' }, async (_req, reply): Promise<Health> => {
     const serverTime = new Date().toISOString()
     try {
       const row = await sql<{ name: string | null }>`SELECT max(name) AS name FROM schema_migrations`.execute(db.db)
