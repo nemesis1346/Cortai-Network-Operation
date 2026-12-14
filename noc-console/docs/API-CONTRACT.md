@@ -123,7 +123,8 @@ What each one must do:
   `CODE_EXPIRED`, which does **not** count as a wrong attempt: the operator mistyped nothing
   (`DECISIONS.md`, 3 Nov). Wrong code → `INVALID_CODE` with `attemptsLeft`. The 3rd wrong code returns
   `EMAIL_LOCKED` with `retryAfterSec: 900` instead, burns the code and resets the counter. A correct
-  code is single-use.
+  code is single-use. Only the newest code works: an earlier one, replaced by a resend, is
+  `CODE_EXPIRED` too.
 - **`/auth/desk`** turns the verified operator into a session on that desk. Only desks listed in
   `operator.desks` are allowed.
 - **Unlocking** has no endpoint of its own (`DECISIONS.md`, 3 Nov): the lock screen re-runs
@@ -213,6 +214,8 @@ web app:
 - **The WebSocket authenticates on the upgrade request**, with the same cookie (browsers send it
   automatically on a same-origin upgrade). No session → refuse the upgrade with 401. If the session
   ends while connected (sign-out elsewhere, expiry), the server closes the socket with code `4401`.
+- **A session lasts 24 hours** (`SESSION_MAX_HOURS`), then the operator signs in again. Unlocking
+  doesn't extend it. Signing in as someone else on the same browser ends the session it had.
 - **No session → `401` with `code: "UNAUTHENTICATED"`**, a new code. **Malformed request body →
   `400` with `code: "BAD_REQUEST"`**, also new. Both are in `ErrorCode` since the HTTP client
   (24 Nov), the first code that can produce them.

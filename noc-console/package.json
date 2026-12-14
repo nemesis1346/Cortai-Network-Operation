@@ -7,7 +7,7 @@
     "dev": "vite",
     "dev:http": "VITE_NOC_API=http vite",
     "stub": "tsx server/stub.ts",
-    "server": "tsx server/noc/main.ts",
+    "server": "tsx --env-file-if-exists=.env server/noc/main.ts",
     "server:site-key": "tsx server/noc/site-key.ts",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
@@ -21,6 +21,8 @@
     "measure:first-frame": "node scripts/browser/first-frame.mjs"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/websocket": "^11.3.8",
     "fastify": "^5.12.9",
     "kysely": "^0.29.9",
     "pg": "^8.23.1",

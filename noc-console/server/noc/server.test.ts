@@ -74,12 +74,18 @@ describe('config validation', () => {
 
 describe('environment', () => {
   it('names every missing variable at once', () => {
-    expect(() => readEnv({})).toThrow(new EnvError('Missing environment variable(s): DATABASE_URL, NOC_CONFIG'))
+    expect(() => readEnv({ NOC_MODE: 'dev' })).toThrow(new EnvError('Missing environment variable(s): DATABASE_URL, NOC_CONFIG'))
   })
 
   it('defaults to production mode on port 8080', () => {
-    const env = readEnv({ DATABASE_URL: 'postgres://x', NOC_CONFIG: '/c.json' })
-    expect(env).toMatchObject({ mode: 'production', port: 8080, go2rtcUrl: null })
+    const env = readEnv({ DATABASE_URL: 'postgres://x', NOC_CONFIG: '/c.json', BREVO_API_KEY: 'k', NOC_MAIL_FROM: 'noc@example.com' })
+    expect(env).toMatchObject({ mode: 'production', port: 8080, go2rtcUrl: null, brevo: { apiKey: 'k', from: 'noc@example.com' } })
+  })
+
+  it('needs Brevo in production, and not in dev', () => {
+    const base = { DATABASE_URL: 'postgres://x', NOC_CONFIG: '/c.json' }
+    expect(() => readEnv(base)).toThrow(/BREVO_API_KEY, NOC_MAIL_FROM.*NOC_MODE=dev/)
+    expect(readEnv({ ...base, NOC_MODE: 'dev' }).brevo).toBeNull()
   })
 
   it('refuses an unknown mode', () => {
@@ -91,7 +97,7 @@ describe('app without a database', () => {
   it('health says db-down with 503, and unknown endpoints answer as §2a says', async () => {
     // Port 1 on localhost: nothing listens, the connection is refused at once.
     const db = connect('postgres://noc:noc@127.0.0.1:1/noc')
-    const app = await buildApp({ db })
+    const app = await buildApp({ db, mailer: null })
     try {
       const health = await app.inject({ method: 'GET', url: '/api/health' })
       expect(health.statusCode).toBe(503)
@@ -140,7 +146,7 @@ describe.skipIf(!TEST_DATABASE_URL)('database', () => {
 
   it('health reports the schema', async () => {
     db = await testDb()
-    const app = await buildApp({ db })
+    const app = await buildApp({ db, mailer: null })
     const res = await app.inject({ method: 'GET', url: '/api/health' })
     await app.close()
     expect(res.statusCode).toBe(200)

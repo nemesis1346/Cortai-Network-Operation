@@ -4,6 +4,8 @@ dist-perf
 dist-perf-http
 *.tsbuildinfo
 .env
+.env.local
+.env.*.local
 deploy/.env
 deploy/noc.config.json
 docs

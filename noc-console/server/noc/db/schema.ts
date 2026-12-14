@@ -59,6 +59,36 @@ export interface ZonesTable {
   active: Generated<boolean>
 }
 
+export interface AuthCodesTable {
+  id: Generated<string>
+  email: string
+  /** scrypt, salted (auth/codes.ts). */
+  code_hash: string
+  created_at: Timestamp
+  expires_at: ColumnType<Date, Date, Date>
+  used_at: ColumnType<Date | null, Date | undefined, Date>
+  // `attempts` is unused: wrong codes count per email (auth_throttle.failures).
+}
+
+export interface AuthThrottleTable {
+  email: string
+  /** Required by the table, otherwise unused, like `sends` and `last_sent_at`:
+   * §2b's limit is a rolling hour, counted from auth_codes. */
+  window_start: ColumnType<Date, Date, never>
+  failures: Generated<number>
+  locked_until: ColumnType<Date | null, Date | null | undefined, Date | null>
+}
+
+export interface SessionsTable {
+  token_hash: string
+  kind: 'pending' | 'active'
+  operator_id: string
+  desk: number | null
+  created_at: Timestamp
+  expires_at: Date | null
+  revoked_at: Date | null
+}
+
 export interface AuditLogTable {
   id: Generated<string> // bigserial: pg returns int8 as string
   at: Timestamp
@@ -82,6 +112,9 @@ export interface Database {
   sites: SitesTable
   cameras: CamerasTable
   zones: ZonesTable
+  auth_codes: AuthCodesTable
+  auth_throttle: AuthThrottleTable
+  sessions: SessionsTable
   audit_log: AuditLogTable
   settings: SettingsTable
 }

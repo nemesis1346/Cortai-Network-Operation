@@ -9,6 +9,7 @@
  */
 import { pathToFileURL } from 'node:url'
 import { buildApp } from './app.ts'
+import { brevoMailer } from './auth/mailer.ts'
 import { connect } from './db/connect.ts'
 import { migrate } from './db/migrate.ts'
 import { readEnv } from './env.ts'
@@ -19,6 +20,8 @@ export async function main(): Promise<void> {
   const db = connect(env.databaseUrl)
   const app = await buildApp({
     db,
+    mailer: env.brevo && brevoMailer(env.brevo),
+    secureCookies: env.mode === 'production',
     logger: {
       level: env.logLevel,
       // Never log the session cookie or a site's API key.
