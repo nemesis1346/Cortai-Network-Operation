@@ -74,12 +74,18 @@ describe('config validation', () => {
 
 describe('environment', () => {
   it('names every missing variable at once', () => {
-    expect(() => readEnv({})).toThrow(new EnvError('Missing environment variable(s): DATABASE_URL, NOC_CONFIG'))
+    expect(() => readEnv({ NOC_MODE: 'dev' })).toThrow(new EnvError('Missing environment variable(s): DATABASE_URL, NOC_CONFIG'))
   })
 
   it('defaults to production mode on port 8080', () => {
-    const env = readEnv({ DATABASE_URL: 'postgres://x', NOC_CONFIG: '/c.json' })
-    expect(env).toMatchObject({ mode: 'production', port: 8080, go2rtcUrl: null })
+    const env = readEnv({ DATABASE_URL: 'postgres://x', NOC_CONFIG: '/c.json', BREVO_API_KEY: 'k', NOC_MAIL_FROM: 'noc@example.com' })
+    expect(env).toMatchObject({ mode: 'production', port: 8080, go2rtcUrl: null, brevo: { apiKey: 'k', from: 'noc@example.com' } })
+  })
+
+  it('needs Brevo in production, and not in dev', () => {
+    const base = { DATABASE_URL: 'postgres://x', NOC_CONFIG: '/c.json' }
+    expect(() => readEnv(base)).toThrow(/BREVO_API_KEY, NOC_MAIL_FROM.*NOC_MODE=dev/)
+    expect(readEnv({ ...base, NOC_MODE: 'dev' }).brevo).toBeNull()
   })
 
   it('refuses an unknown mode', () => {
