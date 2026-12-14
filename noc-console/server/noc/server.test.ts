@@ -97,7 +97,7 @@ describe('app without a database', () => {
   it('health says db-down with 503, and unknown endpoints answer as §2a says', async () => {
     // Port 1 on localhost: nothing listens, the connection is refused at once.
     const db = connect('postgres://noc:noc@127.0.0.1:1/noc')
-    const app = await buildApp({ db })
+    const app = await buildApp({ db, mailer: null })
     try {
       const health = await app.inject({ method: 'GET', url: '/api/health' })
       expect(health.statusCode).toBe(503)
@@ -146,7 +146,7 @@ describe.skipIf(!TEST_DATABASE_URL)('database', () => {
 
   it('health reports the schema', async () => {
     db = await testDb()
-    const app = await buildApp({ db })
+    const app = await buildApp({ db, mailer: null })
     const res = await app.inject({ method: 'GET', url: '/api/health' })
     await app.close()
     expect(res.statusCode).toBe(200)

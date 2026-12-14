@@ -1,17 +1,27 @@
 /**
- * The NOC server's HTTP app. Step 1 of the server plan: the skeleton only,
- * with the conventions of API-CONTRACT.md §2a in place (Result<T> bodies,
- * status per error code) and a health check. The endpoints of §2 move here
- * from server/stub.ts in steps 2 and 3.
+ * The NOC server's HTTP app: the conventions of API-CONTRACT.md §2a (Result<T>
+ * bodies, status per error code), a health check, and sign-in (step 2 of the
+ * server plan, auth/). The rest of §2 moves here from server/stub.ts in step 3.
  */
+import cookie from '@fastify/cookie'
+import websocket from '@fastify/websocket'
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify'
 import { sql } from 'kysely'
+import { logMailer, type Mailer } from './auth/mailer.ts'
+import { authRoutes } from './auth/routes.ts'
+import { authService } from './auth/service.ts'
 import type { Db } from './db/connect.ts'
 import { fail, sendResult } from './reply.ts'
 
 export interface AppOptions {
   db: Db
   logger?: FastifyServerOptions['logger']
+  /** Sends the sign-in codes. Null: they go to the server log (dev mode). */
+  mailer: Mailer | null
+  /** §2e: always on, except in dev mode over plain http. */
+  secureCookies?: boolean
+  /** Tests move the clock. */
+  now?: () => Date
 }
 
 export interface Health {
@@ -21,13 +31,23 @@ export interface Health {
   serverTime: string
 }
 
-export async function buildApp({ db, logger = false }: AppOptions): Promise<FastifyInstance> {
+export async function buildApp(
+  { db, logger = false, mailer, secureCookies = true, now = () => new Date() }: AppOptions,
+): Promise<FastifyInstance> {
   const app = Fastify({
     logger,
     // Caddy in front: the client's address comes from X-Forwarded-For.
     trustProxy: true,
     // A1000 snapshots arrive as base64 JPEG in the body (step 4).
     bodyLimit: 2 * 1024 * 1024,
+    // "2" is not 2: a wrong type is BAD_REQUEST, as in the stub.
+    ajv: { customOptions: { coerceTypes: false } },
+  })
+  await app.register(cookie)
+  await app.register(websocket, { options: { maxPayload: 64 * 1024 } })
+
+  app.addHook('onSend', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
   })
 
   // For Docker's healthcheck and whoever watches the VM. Not part of the
@@ -58,6 +78,8 @@ export async function buildApp({ db, logger = false }: AppOptions): Promise<Fast
     app.log.error({ err }, 'unhandled error')
     reply.code(500).send({ ok: false, error: { code: 'INTERNAL', message: 'Something went wrong on the server.' } })
   })
+
+  authRoutes(app, { auth: authService(db.db, now), mailer: mailer ?? logMailer(app.log), secureCookies, now })
 
   return app
 }
