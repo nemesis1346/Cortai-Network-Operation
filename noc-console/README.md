@@ -25,8 +25,8 @@ Sign in with any email and code `123456`. Stop the stub (Ctrl+C) and the connect
 start it again and the page resyncs without a reload. A restarted stub is a fresh shift, since all its
 state is in memory.
 
-The real server (replacing the stub step by step; step 1 so far: database, migrations, config file,
-Docker Compose with Postgres, go2rtc and Caddy): `deploy/README.md`.
+The real server (replacing the stub step by step; so far: database, migrations, config file, Docker
+Compose with Postgres, go2rtc and Caddy, and sign-in with sessions): `deploy/README.md`.
 
 Real video: `VITE_GO2RTC_URL=http://localhost:1984 npm run dev` plays every camera from a local go2rtc
 (`video/README.md` has the 3-step setup). Without it, cameras show the placeholder as before.

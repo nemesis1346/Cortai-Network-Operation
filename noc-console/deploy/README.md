@@ -2,8 +2,9 @@
 
 The real backend, replacing `server/stub.ts` step by step. Code in `server/noc/`, schema in
 `server/noc/migrations/`. Step 1 of the server plan (10 Dec) is the skeleton: the database, the
-migrations, the config file and the Docker setup. It answers `GET /api/health` only; the console's
-endpoints arrive with steps 2 and 3, so until then the console it serves can't sign in.
+migrations, the config file and the Docker setup. Step 2 is sign-in: the `/api/auth` endpoints, sessions
+and the event socket's session check. The snapshot, commands and live events arrive with step 3, so until
+then the console it serves gets through sign-in and then has nothing to show.
 
 ## Everything in Docker
 
@@ -11,7 +12,7 @@ Four containers (`compose.yaml`): the server, Postgres, go2rtc, and Caddy (HTTPS
 `/api/*` to the server). The same file runs on a laptop and on the datacentre VM.
 
 ```bash
-cp deploy/.env.example deploy/.env       # set POSTGRES_PASSWORD at least
+cp deploy/.env.example deploy/.env       # set POSTGRES_PASSWORD, and Brevo's two or NOC_MODE=dev
 docker compose -f deploy/compose.yaml up -d --build
 curl -k https://localhost/api/health     # {"status":"ok","schema":"001_init.sql",...}
 docker compose -f deploy/compose.yaml logs -f server
@@ -51,11 +52,27 @@ them.
 | `NOC_CONFIG` | yes | The config file below |
 | `PORT`, `HOST` | | Default `8080`, `0.0.0.0` |
 | `GO2RTC_URL` | | go2rtc's API, e.g. `http://go2rtc:1984` (the `/api/video` proxy, step 5) |
-| `NOC_MODE` | | `production` (default) or `dev`: in dev, sign-in codes go to the log, not email (step 2) |
+| `NOC_MODE` | | `production` (default) or `dev`: in dev, sign-in codes go to the log, not email, and the cookies aren't `Secure` |
+| `BREVO_API_KEY` | in production | Brevo API key, for the sign-in codes |
+| `NOC_MAIL_FROM` | in production | Sender address, verified in Brevo |
 | `LOG_LEVEL` | | Default `info` |
 
 Compose sets these from `deploy/.env` (`.env.example` lists them). Cookies and `Authorization`
 headers are never logged.
+
+## Sign-in
+
+`server/noc/auth/`, following `docs/API-CONTRACT.md` §2b and §2e. The limits are the console's own
+constants (`src/domain/constants.ts`).
+
+- **Who can sign in:** the operators in the config file. An unknown email gets the same answers, and no
+  email. In dev mode the code is in the log: `docker compose -f deploy/compose.yaml logs server | grep "DEV MODE"`.
+- **A code that doesn't arrive:** look for `sign-in code not sent` in the log, with Brevo's answer. The
+  console can't show it, because that would reveal which emails exist.
+- **Sessions** are in the database, so a restart keeps everyone signed in. They end at sign-out, after
+  24 h, or when a config edit removes the operator or the desk.
+- **Audit trail:** `auth.sign_in`, `auth.lock`, `auth.unlock`, `auth.sign_out` and `auth.email_locked`,
+  with the operator and the desk; sign-in, unlock and email lock also record the address it came from.
 
 ## The config file: operators, sites, cameras, zones
 
