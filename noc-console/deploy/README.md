@@ -36,6 +36,9 @@ DATABASE_URL=postgres://noc:noc@localhost:55432/noc NOC_CONFIG=deploy/noc.config
   NOC_MODE=dev PORT=8080 npm run server
 ```
 
+`npm run server` also reads these from `noc-console/.env` (git-ignored) when it exists; variables set in
+the shell win over the file.
+
 Tests against it: `NOC_TEST_DATABASE_URL=postgres://noc:noc@localhost:55432/noc npm test`. Each test
 uses its own throwaway schema. Without the variable, the database tests are skipped; CI always runs
 them.

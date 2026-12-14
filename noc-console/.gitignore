@@ -5,5 +5,8 @@ dist-perf
 dist-perf-http
 # Secrets and the real config stay out of git (deploy/README.md)
 .env
+.env.local
+.env.*.local
+.env.development.local
 deploy/.env
 deploy/noc.config.json
