@@ -6,29 +6,8 @@
  */
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify'
 import { sql } from 'kysely'
-import type { ErrorCode, Result } from '../../src/api/types.ts'
 import type { Db } from './db/connect.ts'
-
-/** API-CONTRACT.md §2a: HTTP status per error code. The client branches on `error.code`. */
-export const STATUS: Record<Exclude<ErrorCode, 'NETWORK_ERROR'>, number> = {
-  NOT_FOUND: 404,
-  INVALID_STATE: 409,
-  LANE_LIMIT: 409,
-  MIC_BUSY: 409,
-  MEMO_TOO_SHORT: 422,
-  INVALID_CODE: 422,
-  CODE_EXPIRED: 422,
-  EMAIL_LOCKED: 423,
-  RATE_LIMITED: 429,
-  RESEND_TOO_SOON: 429,
-  UNAUTHENTICATED: 401,
-  BAD_REQUEST: 400,
-}
-
-export const fail = (code: Exclude<ErrorCode, 'NETWORK_ERROR'>, message: string): Result<never> => ({
-  ok: false,
-  error: { code, message },
-})
+import { fail, sendResult } from './reply.ts'
 
 export interface AppOptions {
   db: Db
@@ -67,13 +46,13 @@ export async function buildApp({ db, logger = false }: AppOptions): Promise<Fast
   })
 
   app.setNotFoundHandler((req, reply) => {
-    reply.code(STATUS.NOT_FOUND).send(fail('NOT_FOUND', `No such endpoint: ${req.method} ${req.url.split('?')[0]}`))
+    sendResult(reply, fail('NOT_FOUND', `No such endpoint: ${req.method} ${req.url.split('?')[0]}`))
   })
 
   app.setErrorHandler((err: Error & { statusCode?: number; validation?: unknown }, _req, reply) => {
     // Bad JSON, a body over the limit, a schema mismatch: the client's fault, said as §2a says it.
     if (err.validation || (err.statusCode && err.statusCode >= 400 && err.statusCode < 500)) {
-      reply.code(STATUS.BAD_REQUEST).send(fail('BAD_REQUEST', err.message))
+      sendResult(reply, fail('BAD_REQUEST', err.message))
       return
     }
     app.log.error({ err }, 'unhandled error')
