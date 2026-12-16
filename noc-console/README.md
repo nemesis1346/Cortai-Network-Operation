@@ -26,7 +26,8 @@ start it again and the page resyncs without a reload. A restarted stub is a fres
 state is in memory.
 
 The real server (replacing the stub step by step; so far: database, migrations, config file, Docker
-Compose with Postgres, go2rtc and Caddy, and sign-in with sessions): `deploy/README.md`.
+Compose with Postgres, go2rtc and Caddy, sign-in with sessions, and the snapshot): `deploy/README.md`,
+including how to point the dev server at it (`NOC_API_TARGET`).
 
 Real video: `VITE_GO2RTC_URL=http://localhost:1984 npm run dev` plays every camera from a local go2rtc
 (`video/README.md` has the 3-step setup). Without it, cameras show the placeholder as before.
