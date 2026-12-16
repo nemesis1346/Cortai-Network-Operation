@@ -31,9 +31,11 @@ export interface AuthRoutesOptions {
   /** Off only in dev mode, where the console is served over plain http. */
   secureCookies: boolean
   now: () => Date
+  /** Registers the endpoints that need a session: each request gets `req.session`. */
+  signedIn?: (scope: FastifyInstance) => void
 }
 
-export function authRoutes(app: FastifyInstance, { auth, mailer, secureCookies, now }: AuthRoutesOptions): void {
+export function authRoutes(app: FastifyInstance, { auth, mailer, secureCookies, now, signedIn: routes }: AuthRoutesOptions): void {
   const sockets = new SessionSockets()
   const cookie: CookieSerializeOptions = { httpOnly: true, secure: secureCookies, sameSite: 'strict', path: '/api' }
   const read = (req: FastifyRequest, name: string) => req.cookies[name] || null
@@ -92,7 +94,7 @@ export function authRoutes(app: FastifyInstance, { auth, mailer, secureCookies, 
     return sendResult(reply, ok(null))
   })
 
-  // Everything registered in here needs a session; step 3's endpoints join it.
+  // Everything registered in here needs a session.
   app.decorateRequest('session', null)
   app.register(async (signedIn) => {
     signedIn.addHook('onRequest', async (req, reply) => {
@@ -106,5 +108,7 @@ export function authRoutes(app: FastifyInstance, { auth, mailer, secureCookies, 
       // The session may have ended between the upgrade check and add().
       if (!(await auth.findSession(read(req, SESSION)))) ws.close(SESSION_ENDED, 'Session ended')
     })
+
+    routes?.(signedIn)
   })
 }
