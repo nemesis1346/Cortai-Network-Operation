@@ -71,4 +71,10 @@ export interface NocClient {
   onConnectionChange?(handler: (status: 'online' | 'offline') => void): () => void
   /** "Retry now" on the connection-lost banner: skip the backoff wait. */
   reconnectNow?(): void
+  /** Clients with a server-side session (HttpNocClient) call this when the
+   * server has ended it: the socket closed with 4401, or a request came back
+   * UNAUTHENTICATED (expired after 24 h, signed out elsewhere, replaced, or
+   * removed from the config). The store goes back to the sign-in screen.
+   * The mock has no session to lose. Returns an unsubscribe function. */
+  onSessionEnded?(handler: () => void): () => void
 }

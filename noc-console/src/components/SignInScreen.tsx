@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ApiError, AuthOperator } from '../api/types'
 import { OTP_CODE_LENGTH } from '../domain/constants'
 import { useNow } from '../hooks/useNow'
-import { useStore } from '../store/context'
+import { useStore, useUi } from '../store/context'
 
 type Step = 'email' | 'code' | 'desk'
 
@@ -36,6 +36,7 @@ function errorText(e: ApiError): string {
  */
 export function SignInScreen() {
   const store = useStore()
+  const { signInNotice } = useUi()
   const now = useNow()
   const [step, setStep] = useState<Step>('email')
   const [email, setEmail] = useState('')
@@ -111,6 +112,7 @@ export function SignInScreen() {
 
         {step === 'email' && (
           <>
+            {signInNotice && <p className="signin-note" role="status">{signInNotice}</p>}
             <p className="signin-sub">Enter your operator ID or work email. We'll send you a 6-digit code.</p>
             <label className="signin-label" htmlFor="signin-email">Operator ID or email</label>
             <input

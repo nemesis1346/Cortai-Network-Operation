@@ -32,6 +32,9 @@ export interface UiState {
   /** The lane focused right before camera view opened, so "Back to lane"
    * (Esc) can restore it rather than falling back to the first open lane. */
   cameraViewReturnTo: string | null
+  /** Why the sign-in screen is back, when the server ended the session
+   * (API-CONTRACT.md §2e). Cleared by the next sign-in. */
+  signInNotice: string | null
   /** Refusal shown where the action happened (audit A20), persists until dismissed. */
   queueRefusal: string | null
   /** Waiting for the operator to confirm moving the mic. Replaces window.confirm (C7). */
@@ -78,6 +81,7 @@ const initialUi: UiState = {
   wallFilter: 'all',
   viewingCameraId: null,
   cameraViewReturnTo: null,
+  signInNotice: null,
   queueRefusal: null,
   micConfirm: null,
   closingIncidentId: null,
@@ -148,7 +152,9 @@ export class NocStore {
   constructor(
     private readonly client: NocClient,
     private readonly opts: NocStoreOptions = {},
-  ) {}
+  ) {
+    client.onSessionEnded?.(() => this.sessionEnded())
+  }
 
   /* ---------- useSyncExternalStore contract ---------- */
 
@@ -561,6 +567,7 @@ export class NocStore {
   async selectDesk(deskId: number, operator: AuthOperator, email: string): Promise<Result<null>> {
     const r = await this.client.selectDesk(deskId)
     if (r.ok) {
+      this.patchUi({ signInNotice: null })
       this.setAuth({ status: 'active', operator, desk: deskId, signedInAt: new Date().toISOString(), email })
       if (this.opts.connectAfterSignIn) await this.connect()
     }
@@ -583,15 +590,24 @@ export class NocStore {
 
   async signOut(): Promise<Result<null>> {
     const r = await this.client.signOut()
-    if (r.ok) {
-      this.setAuth(initialAuth)
-      if (this.opts.connectAfterSignIn) {
-        this.disconnect()
-        this.state = { ...this.state, server: null, connection: initialConnection }
-        this.emit()
-      }
-    }
+    if (r.ok) this.toSignIn(null)
     return r
+  }
+
+  /** The server ended the session (§2e): back to sign-in, saying why, instead
+   * of "Connecting…" or a connection-lost banner that would never clear. */
+  private sessionEnded(): void {
+    if (this.state.auth.status === 'signed-out') return
+    this.toSignIn('Your session has ended. Sign in again to continue.')
+  }
+
+  private toSignIn(notice: string | null): void {
+    this.setAuth(initialAuth)
+    if (this.opts.connectAfterSignIn) {
+      this.disconnect()
+      this.state = { ...this.state, server: null, connection: initialConnection }
+    }
+    this.patchUi({ signInNotice: notice, closingIncidentId: null, micConfirm: null, record: null })
   }
 
   /* ---------- connection (Part 8, connection-lost) ---------- */

@@ -66,6 +66,7 @@ export class HttpNocClient implements NocClient {
 
   private readonly listeners = new Set<(e: ServerEvent) => void>()
   private readonly connectionListeners = new Set<(s: 'online' | 'offline') => void>()
+  private readonly sessionListeners = new Set<() => void>()
   private socket: SocketLike | null = null
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private attempt = 0
@@ -102,8 +103,9 @@ export class HttpNocClient implements NocClient {
       // the server down, a gateway), never from the API itself (§2a).
       return networkError()
     }
-    if (isResult<T>(parsed)) return parsed
-    return networkError()
+    if (!isResult<T>(parsed)) return networkError()
+    if (!parsed.ok && parsed.error.code === 'UNAUTHENTICATED') this.sessionEnded()
+    return parsed
   }
 
   /** take/close (§6): one key per user action, reused on every retry, so a
@@ -139,6 +141,15 @@ export class HttpNocClient implements NocClient {
     return () => this.connectionListeners.delete(handler)
   }
 
+  onSessionEnded(handler: () => void): () => void {
+    this.sessionListeners.add(handler)
+    return () => this.sessionListeners.delete(handler)
+  }
+
+  private sessionEnded(): void {
+    for (const l of this.sessionListeners) l()
+  }
+
   reconnectNow(): void {
     if (this.listeners.size === 0 || this.socket?.readyState === OPEN) return
     this.clearTimer()
@@ -151,7 +162,9 @@ export class HttpNocClient implements NocClient {
     this.clearTimer()
     const ws = this.createSocket(this.eventsUrl)
     this.socket = ws
+    let opened = false
     ws.onopen = () => {
+      opened = true
       this.attempt = 0
       this.report('online')
     }
@@ -170,7 +183,16 @@ export class HttpNocClient implements NocClient {
       if (this.socket !== ws) return // superseded by reconnectNow() or shut()
       this.socket = null
       this.report('offline')
-      if (ev.code === SESSION_ENDED || this.listeners.size === 0) return
+      if (ev.code === SESSION_ENDED) {
+        this.sessionEnded()
+        return
+      }
+      if (this.listeners.size === 0) return
+      // A refused upgrade looks like any other failure to a browser (no
+      // status, code 1006), and a session that ended while the socket was
+      // down (a laptop asleep overnight) is refused forever. Ask once per
+      // attempt: an UNAUTHENTICATED answer reports the session ended.
+      if (!opened) void this.request('GET', '/snapshot')
       const delay = Math.min(this.backoff.maxMs, this.backoff.minMs * 2 ** this.attempt++)
       this.reconnectTimer = setTimeout(() => this.open(), delay)
     }
