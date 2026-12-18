@@ -4,6 +4,18 @@
  * Tables the server doesn't query yet get theirs with the step that uses them.
  */
 import type { ColumnType, Generated, Insertable, Selectable } from 'kysely'
+import type {
+  ClosedIncidentSummary,
+  Detection,
+  EvidenceStill,
+  IncidentReport,
+  LadderState,
+  LedgerEvent,
+  NextStepId,
+  RiskFactorData,
+  SubjectDescription,
+  TranscriptLine,
+} from '../../../src/api/types.ts'
 
 /** Read as Date, written as Date or ISO string; the database fills it in when left out. */
 type Timestamp = ColumnType<Date, Date | string | undefined, Date | string>
@@ -89,6 +101,83 @@ export interface SessionsTable {
   revoked_at: Date | null
 }
 
+export interface CameraHealthTable {
+  site_id: string
+  camera_id: string
+  status: 'live' | 'motion' | 'fault' | 'offline'
+  down_since: Date | null
+  updated_at: Timestamp
+}
+
+export interface AlertsTable {
+  id: string
+  site_id: string
+  camera_id: string
+  severity: 1 | 2 | 3
+  state: 'new' | 'working' | 'held' | 'closed'
+  title: string
+  raised_at: Timestamp
+  confidence: number | null
+  inside_property_line: Generated<boolean>
+  risk_factors: JsonWithDefault<RiskFactorData[]>
+  subject: Json<SubjectDescription> | null
+  detections: Json<Detection[]> | null
+  suppressed_reason: string | null
+  track_id: string | null
+  late: Generated<boolean>
+  updated_at: Timestamp
+}
+
+export interface IncidentsTable {
+  id: string
+  alert_id: string
+  site_id: string
+  camera_id: string
+  operator_id: string
+  desk: number
+  opened_at: Timestamp
+  closed_at: Date | null
+  lane_index: 0 | 1 | 2
+  ladder: Json<LadderState>
+  operator_owned: Generated<boolean>
+  attended_sec: Generated<number>
+  focused_since: Date | null
+  unattended_since: Date | null
+  escalation_acked: Generated<boolean>
+  visits: Generated<number>
+  note_count: Generated<number>
+  siren: Generated<boolean>
+  strobe: Generated<boolean>
+  memo: string | null
+  next_steps: ColumnType<NextStepId[], NextStepId[] | undefined, NextStepId[]>
+}
+
+/** `body` is the whole LedgerEvent, EvidenceStill or TranscriptLine, as the
+ * console receives it: the snapshot sends it back unchanged. */
+export interface IncidentEventsTable {
+  id: Generated<string>
+  incident_id: string
+  stream: 'ledger' | 'evidence' | 'transcript'
+  at: Timestamp
+  body: Json<LedgerEvent | EvidenceStill | TranscriptLine>
+}
+
+export interface DeskPagesTable {
+  id: Generated<string>
+  desk: number
+  paged_at: Timestamp
+  reason: string
+  acknowledged_at: Date | null
+}
+
+/** Sealed at close: `summary` is the ClosedIncidentSummary, `report` the IncidentReport. */
+export interface RecordsTable {
+  incident_id: string
+  sealed_at: Timestamp
+  summary: Json<ClosedIncidentSummary>
+  report: Json<IncidentReport>
+}
+
 export interface AuditLogTable {
   id: Generated<string> // bigserial: pg returns int8 as string
   at: Timestamp
@@ -115,6 +204,12 @@ export interface Database {
   auth_codes: AuthCodesTable
   auth_throttle: AuthThrottleTable
   sessions: SessionsTable
+  camera_health: CameraHealthTable
+  alerts: AlertsTable
+  incidents: IncidentsTable
+  incident_events: IncidentEventsTable
+  desk_pages: DeskPagesTable
+  records: RecordsTable
   audit_log: AuditLogTable
   settings: SettingsTable
 }

@@ -3,8 +3,9 @@
 The real backend, replacing `server/stub.ts` step by step. Code in `server/noc/`, schema in
 `server/noc/migrations/`. Step 1 of the server plan (10 Dec) is the skeleton: the database, the
 migrations, the config file and the Docker setup. Step 2 is sign-in: the `/api/auth` endpoints, sessions
-and the event socket's session check. The snapshot, commands and live events arrive with step 3, so until
-then the console it serves gets through sign-in and then has nothing to show.
+and the event socket's session check. Step 3 is the desk: so far the snapshot, so after sign-in the
+console opens on the sites and cameras of the config file. The queue and lanes stay empty until the
+commands and live events of the next step 3 PRs, and real alerts come with the A1000 (step 4).
 
 ## Everything in Docker
 
@@ -39,6 +40,17 @@ DATABASE_URL=postgres://noc:noc@localhost:55432/noc NOC_CONFIG=deploy/noc.config
 
 `npm run server` also reads these from `noc-console/.env` (git-ignored) when it exists; variables set in
 the shell win over the file.
+
+The console against it, from the dev server: put these two lines in `noc-console/.env.development.local`
+(git-ignored), then `npm run dev` (on Windows, `npm run dev -- --host 127.0.0.1` if `localhost` doesn't
+answer):
+
+```bash
+VITE_NOC_API=http                       # the HTTP client instead of the in-browser mock
+NOC_API_TARGET=http://localhost:8080    # where Vite sends /api; without it, the stub on 8787
+```
+
+In dev mode the sign-in code is in the server's log.
 
 Tests against it: `NOC_TEST_DATABASE_URL=postgres://noc:noc@localhost:55432/noc npm test`. Each test
 uses its own throwaway schema. Without the variable, the database tests are skipped; CI always runs

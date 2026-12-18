@@ -1,7 +1,8 @@
 /**
  * The NOC server's HTTP app: the conventions of API-CONTRACT.md §2a (Result<T>
- * bodies, status per error code), a health check, and sign-in (step 2 of the
- * server plan, auth/). The rest of §2 moves here from server/stub.ts in step 3.
+ * bodies, status per error code), a health check, sign-in (step 2 of the
+ * server plan, auth/) and the desk (step 3, desk/). The rest of §2 moves here
+ * from server/stub.ts during step 3.
  */
 import cookie from '@fastify/cookie'
 import websocket from '@fastify/websocket'
@@ -11,7 +12,8 @@ import { logMailer, type Mailer } from './auth/mailer.ts'
 import { authRoutes } from './auth/routes.ts'
 import { authService } from './auth/service.ts'
 import type { Db } from './db/connect.ts'
-import { fail, sendResult } from './reply.ts'
+import { buildSnapshot } from './desk/snapshot.ts'
+import { fail, ok, sendResult } from './reply.ts'
 
 export interface AppOptions {
   db: Db
@@ -79,7 +81,16 @@ export async function buildApp(
     reply.code(500).send({ ok: false, error: { code: 'INTERNAL', message: 'Something went wrong on the server.' } })
   })
 
-  authRoutes(app, { auth: authService(db.db, now), mailer: mailer ?? logMailer(app.log), secureCookies, now })
+  authRoutes(app, {
+    auth: authService(db.db, now),
+    mailer: mailer ?? logMailer(app.log),
+    secureCookies,
+    now,
+    signedIn: (desk) => {
+      // §2c. Step 3 adds the commands (§2d) and the events next to it.
+      desk.get('/api/snapshot', async (req, reply) => sendResult(reply, ok(await buildSnapshot(db.db, req.session!, now()))))
+    },
+  })
 
   return app
 }

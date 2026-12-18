@@ -27,7 +27,10 @@ export const PENDING_TTL_MS = OTP_VALID_MIN * MIN
 export interface Session {
   tokenHash: string
   operatorId: string
+  operatorName: string
   desk: number
+  /** The desk pick: the shift starts here (stats, "closed this shift"). */
+  createdAt: Date
   expiresAt: Date
 }
 
@@ -102,12 +105,15 @@ export function authService(db: Kysely<Database>, now: () => Date = () => new Da
     const row = await q.selectFrom('sessions as s')
       .innerJoin('operators as o', 'o.id', 's.operator_id')
       .innerJoin('operator_desks as d', (j) => j.onRef('d.operator_id', '=', 's.operator_id').onRef('d.desk', '=', 's.desk'))
-      .select(['s.token_hash', 's.operator_id', 'd.desk', 's.expires_at'])
+      .select(['s.token_hash', 's.operator_id', 'o.name', 'd.desk', 's.created_at', 's.expires_at'])
       .where('s.token_hash', '=', hashToken(token)).where('s.kind', '=', 'active')
       .where('s.revoked_at', 'is', null).where('s.expires_at', '>', at).where('o.active', '=', true)
       .executeTakeFirst()
     return row?.expires_at
-      ? { tokenHash: row.token_hash, operatorId: row.operator_id, desk: row.desk, expiresAt: row.expires_at }
+      ? {
+        tokenHash: row.token_hash, operatorId: row.operator_id, operatorName: row.name,
+        desk: row.desk, createdAt: row.created_at, expiresAt: row.expires_at,
+      }
       : null
   }
 

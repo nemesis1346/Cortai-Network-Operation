@@ -146,6 +146,16 @@ What each one must do:
 - **The snapshot is the full desk state**, built server-side at the moment of the call. The client
   loads it on connect and again after every reconnect, then applies socket events on top. That's how
   it resyncs after a drop without replaying missed events.
+- **What the real server puts in it** (step 3, 16 Dec). The alert queue is shared: every desk gets
+  every open alert (`new`, `working`, `held`), oldest first. Lanes belong to a desk: `incidents`, and
+  the `ledger`, `evidence` and `transcript` that go with them, are that desk's open incidents only.
+  The shift starts at the desk pick (`shift.startedAt`): `closedThisShift` and `stats` count what this
+  operator closed on this desk since then; `stats.visits` and `stats.notes` also count the open lanes,
+  as the mock does. A camera the A1000 hasn't reported on yet is `live`. `pages` lists every
+  unacknowledged page. Until the server proxies video (step 5) cameras carry no `streamUrl`,
+  `subStreamUrl` or `snapshotUrl`, so tiles show their placeholder. Until the ladder PR, `speaker` is
+  idle, the mic is free and `speakersReachable` is `0`; `watch` stays empty until watch scores are
+  built.
 - **The record is sealed at close and never changes** (Part 9). The server stores the exact
   `IncidentReport` that `close` returned and serves that copy, not a rebuild: by the time History
   reopens it, the live `Incident` it came from (ladder, siren/strobe, visits) is gone. It's safe to
@@ -228,6 +238,13 @@ web app:
   just written down. One stub-only difference: its tokens are HMAC-signed instead of stored, so a
   restarted stub still accepts the browser's cookie. That's what makes "restart the stub, resync without
   a page reload" possible. A real backend stores its sessions and can do the same.
+
+- **When the session ends, the console goes back to sign-in** (16 Dec), saying "Your session has
+  ended", instead of a connection-lost banner that would never clear. `HttpNocClient` reports it
+  (`NocClient.onSessionEnded`) when the socket closes with `4401` or any request returns
+  `UNAUTHENTICATED`. A refused upgrade looks like any network failure to a browser, so after a
+  reconnect attempt that never opened, the client asks `GET /api/snapshot` once: that catches a session
+  that expired while the socket was down (a laptop asleep overnight).
 
 The 24 Nov caveat (a Lionston flow with a bearer token or another cookie would win over this) is
 settled: Lionston also uses server-stored sessions, so nothing here changes.
